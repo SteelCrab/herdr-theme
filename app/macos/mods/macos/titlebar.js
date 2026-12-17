@@ -1,7 +1,17 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { openOverlay, panes, props, run, theme } from "herdr";
-import { ICON, LIGHTS, glass, programGraphic, shortPath, userName } from "./helpers.js";
+import { ICON, LIGHTS, glass, programGraphic, shortPath, unzoomed, userName } from "./helpers.js";
+
+// A pane's header narrows in steps, by its own width (logical pixels):
+//   3  everything (120px on each side of the title);
+//   2  no folder after the title, no branch;
+//   1  the lights and the state only;
+//   0  the title and the state only.
+const STEPS = [240, 360, 520];
+const stepFor = (width) => STEPS.filter((w) => width >= w).length;
+const LEFT = [0, 60, 76, 120];
+const RIGHT = [20, 28, 76, 120];
 
 // Each pane is a macOS Tahoe window: traffic lights on the left (close the
 // pane, minimize the tab, zoom the pane), the title centered, status on the
@@ -11,6 +21,7 @@ export default class TitleBar {
   init() {
     this.hovered = false;
     this.lightsHover = false;
+    this.width = Infinity;
   }
 
   light(id, color, ring, glyph, tip, onClick, on, g) {
@@ -84,6 +95,7 @@ export default class TitleBar {
       sub = where;
     }
     const siblings = all.filter((o) => o.tab === p.tab).length;
+    const step = stepFor(unzoomed(this.width));
 
     return h_flex()
       .id(`mac-tb-${paneId}`)
@@ -92,6 +104,11 @@ export default class TitleBar {
       .items_center()
       .bg(t.background)
       .text_size(12.5)
+      .on_size_change((size, cx) => {
+        const before = stepFor(unzoomed(this.width));
+        this.width = size.width;
+        if (stepFor(unzoomed(size.width)) !== before) cx.notify();
+      })
       .on_hover((h, cx) => {
         this.hovered = h;
         cx.notify();
@@ -109,10 +126,11 @@ export default class TitleBar {
           props: { tab: "pane", target: { pane: paneId, terminal: p.terminal } },
         });
       })
-      .child(
+      .when(step > 0, (el) =>
+        el.child(
         h_flex()
           .id(`mac-tb-lights-${paneId}`)
-          .w(120)
+          .w(LEFT[step])
           .flex_none()
           .gap(8)
           .items_center()
@@ -140,6 +158,7 @@ export default class TitleBar {
               g,
             ),
           ),
+        ),
       )
       .child(
         h_flex()
@@ -148,7 +167,7 @@ export default class TitleBar {
           .gap(6)
           .items_center()
           .justify_center()
-          .child(div().opacity(focused ? 1 : 0.6).child(programGraphic(p.program, 13, t.muted)))
+          .when(step > 0, (el) => el.child(div().opacity(focused ? 1 : 0.6).child(programGraphic(p.program, 13, t.muted))))
           .child(
             div()
               .min_w(0)
@@ -157,7 +176,7 @@ export default class TitleBar {
               .text_color(focused ? t.foreground : t.dim)
               .child(title),
           )
-          .when(Boolean(sub), (el) =>
+          .when(Boolean(sub) && step >= 3, (el) =>
             el.child(
               div()
                 .flex_shrink(1)
@@ -167,7 +186,7 @@ export default class TitleBar {
                 .child(`— ${sub}`),
             ),
           )
-          .when(zoomed && siblings > 1, (el) =>
+          .when(zoomed && siblings > 1 && step >= 2, (el) =>
             el.child(
               div()
                 .id(`mac-unzoom-${paneId}`)
@@ -193,19 +212,19 @@ export default class TitleBar {
       )
       .child(
         h_flex()
-          .w(120)
+          .w(RIGHT[step])
           .flex_none()
           .gap(4)
           .items_center()
           .justify_end()
-          .when(this.hovered, (el) =>
+          .when(this.hovered && step >= 2, (el) =>
             el
               .child(this.tool(t, `mac-sr-${paneId}`, "split-right", "오른쪽으로 분할", () =>
                 run("pane.split", { direction: "right", pane: paneId })))
               .child(this.tool(t, `mac-sd-${paneId}`, "split-down", "아래로 분할", () =>
                 run("pane.split", { direction: "down", pane: paneId }))),
           )
-          .when(!this.hovered && Boolean(p.branch), (el) =>
+          .when(!this.hovered && Boolean(p.branch) && step >= 3, (el) =>
             el.child(
               h_flex()
                 .min_w(0)
@@ -220,7 +239,11 @@ export default class TitleBar {
           .when(p.status === "working", (el) =>
             el.child(svg(ICON("spinner")).size(12).flex_none().text_color(t.working).spin(900)),
           )
-          .when(p.status === "blocked", (el) =>
+          // Narrow: a red dot instead of the 입력 필요 pill.
+          .when(p.status === "blocked" && step < 2, (el) =>
+            el.child(div().w(7).h(7).flex_none().rounded_full().bg(t.blocked)),
+          )
+          .when(p.status === "blocked" && step >= 2, (el) =>
             el.child(
               div()
                 .flex_none()
