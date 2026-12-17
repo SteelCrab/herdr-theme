@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <defs>
+    <linearGradient id="aubergine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5b1647"/>
+      <stop offset="100%" stop-color="#22081e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ubuntu Aubergine Desktop -->
+  <rect width="320" height="200" fill="url(#aubergine)"/>
+
+  <!-- GNOME Shell Top Bar -->
+  <rect x="0" y="0" width="320" height="16" fill="#120f14"/>
+  <rect x="0" y="15.5" width="320" height="0.5" fill="#2d2431"/>
+  <!-- Activities dynamic workspace dots -->
+  <rect x="6" y="4" width="24" height="8" rx="4" fill="#231c27"/>
+  <rect x="9" y="6.5" width="10" height="3" rx="1.5" fill="#e95420"/>
+  <circle cx="23" cy="8" r="1.5" fill="#776d7e"/>
+  <!-- App pill -->
+  <circle cx="38" cy="8" r="3.5" fill="#e95420"/>
+  <rect x="44" y="6" width="26" height="4" rx="2" fill="#e5e1e6"/>
+  <!-- Center clock -->
+  <rect x="132" y="4" width="56" height="8" rx="4" fill="#231c27"/>
+  <rect x="140" y="6.5" width="40" height="3" rx="1.5" fill="#f5f3f4"/>
+  <!-- Right Quick Settings + Window controls -->
+  <rect x="256" y="4" width="32" height="8" rx="4" fill="#231c27"/>
+  <circle cx="296" cy="8" r="3" fill="#2c2430"/>
+  <circle cx="304" cy="8" r="3" fill="#2c2430"/>
+  <circle cx="312" cy="8" r="3" fill="#e95420"/>
+
+  <!-- Ubuntu Left Dock -->
+  <rect x="0" y="16" width="26" height="184" fill="#171219"/>
+  <rect x="25.5" y="16" width="0.5" height="184" fill="#2d2431"/>
+  <!-- Active space indicator + squircles -->
+  <rect x="1" y="27" width="2" height="10" rx="1" fill="#e95420"/>
+  <rect x="5" y="24" width="16" height="16" rx="4" fill="#2f2133" stroke="#e95420" stroke-width="0.8"/>
+  <rect x="8" y="27" width="10" height="10" rx="2.5" fill="#e95420"/>
+  <rect x="5" y="45" width="16" height="16" rx="4" fill="#221a28"/>
+  <rect x="8" y="48" width="10" height="10" rx="2.5" fill="#77216f"/>
+  <rect x="9" y="66" width="8" height="0.8" fill="#362c3c"/>
+  <rect x="5" y="72" width="16" height="16" rx="4" fill="#221a28"/>
+  <circle cx="13" cy="80" r="4" fill="#3584e4"/>
+  <!-- Bottom App Grid 9-dots -->
+  <rect x="5" y="178" width="16" height="16" rx="4" fill="#261e2b"/>
+  <g fill="#f5f3f4">
+    <circle cx="10" cy="183" r="1"/><circle cx="13" cy="183" r="1"/><circle cx="16" cy="183" r="1"/>
+    <circle cx="10" cy="186" r="1"/><circle cx="13" cy="186" r="1"/><circle cx="16" cy="186" r="1"/>
+    <circle cx="10" cy="189" r="1"/><circle cx="13" cy="189" r="1"/><circle cx="16" cy="189" r="1"/>
+  </g>
+
+  <!-- GTK4 Adwaita Tab Bar -->
+  <rect x="33" y="21" width="280" height="15" rx="4" fill="#28232a" stroke="#423946" stroke-width="0.8"/>
+  <rect x="36" y="23" width="66" height="11" rx="3" fill="#38313b" stroke="#e95420" stroke-width="0.9"/>
+  <rect x="42" y="27" width="44" height="3" rx="1.5" fill="#f5f3f4"/>
+  <rect x="106" y="23" width="58" height="11" rx="3" fill="#28232a"/>
+  <rect x="112" y="27" width="38" height="3" rx="1.5" fill="#928a96"/>
+
+  <!-- Focused Terminal Window (Left Split) -->
+  <rect x="33" y="41" width="168" height="152" rx="6" fill="#221320" stroke="#e95420" stroke-width="1.5"/>
+  <path d="M34 47a5 5 0 0 1 5-5h156a5 5 0 0 1 5 5v9H34z" fill="#38313b"/>
+  <circle cx="41" cy="49" r="2" fill="#e95420"/>
+  <rect x="47" y="47.5" width="64" height="3" rx="1.5" fill="#f5f3f4"/>
+  <circle cx="183" cy="49" r="2.6" fill="#443c48"/>
+  <circle cx="192" cy="49" r="2.6" fill="#e95420"/>
+  <!-- Prompt lines -->
+  <rect x="41" y="64" width="42" height="3" rx="1.5" fill="#2ec27e"/>
+  <rect x="86" y="64" width="58" height="3" rx="1.5" fill="#f5f3f4"/>
+  <rect x="41" y="72" width="118" height="3" rx="1.5" fill="#c7c1ca"/>
+  <rect x="41" y="80" width="92" height="3" rx="1.5" fill="#62a0ea"/>
+  <rect x="41" y="88" width="134" height="3" rx="1.5" fill="#c7c1ca"/>
+  <rect x="41" y="98" width="42" height="3" rx="1.5" fill="#2ec27e"/>
+  <rect x="86" y="97" width="4" height="5" fill="#e95420"/>
+
+  <!-- Unfocused Terminal Window (Right Split) -->
+  <rect x="207" y="41" width="106" height="152" rx="6" fill="#221320" stroke="#423946" stroke-width="1"/>
+  <path d="M208 47a5 5 0 0 1 5-5h94a5 5 0 0 1 5 5v9H208z" fill="#28232a"/>
+  <circle cx="215" cy="49" r="2" fill="#77767b"/>
+  <rect x="221" y="47.5" width="46" height="3" rx="1.5" fill="#c7c1ca"/>
+  <circle cx="304" cy="49" r="2.5" fill="#443c48"/>
+  <rect x="214" y="64" width="68" height="3" rx="1.5" fill="#c061cb"/>
+  <rect x="214" y="72" width="82" height="3" rx="1.5" fill="#928a96"/>
+  <rect x="214" y="80" width="54" height="3" rx="1.5" fill="#57e389"/>
+</svg>

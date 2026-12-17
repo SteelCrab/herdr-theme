@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Ubuntu GNOME Desktop",
+  "palette": [
+    {
+      "title": "Ubuntu GNOME: Activities Overview",
+      "command": "mod.open",
+      "args": { "name": "linux" },
+      "group": "Ubuntu",
+      "words": "linux gnome ubuntu activities workspaces agents"
+    }
+  ]
+}
