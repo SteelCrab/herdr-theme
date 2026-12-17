@@ -5,7 +5,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, closeOverlay, props, run, settings } from "herdr";
 import { ICON, openRole } from "./helpers.js";
-import { OPEN } from "./menus.js";
+import { OPEN, popupAt } from "./menus.js";
 
 export const ISLAND = {
   bg: "#0b0b0d",
@@ -88,14 +88,17 @@ function listHeight(list) {
 }
 
 // Opens the list centered under the island (`bounds`: the island's, in
-// window pixels; the list's size grows with the UI zoom, `at` does not).
-// Herdr keeps a popup inside the window.
-export function openIslandList(bounds) {
+// window pixels; the list's size grows with the UI zoom, `at` does not), or,
+// with a Dock `edge`, beside the Dock's agents tile. Herdr keeps a popup
+// inside the window.
+export function openIslandList(bounds, edge) {
   const h = listHeight(activeAgents());
   const z = settings()?.zoom || 1;
-  const at = bounds
-    ? { x: Math.max(4, bounds.x + bounds.width / 2 - (W * z) / 2), y: bounds.y + bounds.height + 6 }
-    : "pointer";
+  const at = !bounds
+    ? "pointer"
+    : edge
+      ? popupAt(bounds, W, h, edge)
+      : { x: Math.max(4, bounds.x + bounds.width / 2 - (W * z) / 2), y: bounds.y + bounds.height + 6 };
   openRole("island", { kind: "popup", width: W, height: h, at });
 }
 

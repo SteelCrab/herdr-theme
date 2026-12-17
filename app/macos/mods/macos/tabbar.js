@@ -6,6 +6,7 @@ import {
   ICON,
   activeSidePanel,
   clearBars,
+  unzoomed,
   glass,
   glassLight,
   keyHint,
@@ -43,7 +44,7 @@ export default class TabBar {
   init() {
     this.wheelAt = 0;
     this.hoverTab = null;
-    this.step = 3;
+    this.width = Infinity;
   }
 
   render(cx) {
@@ -59,7 +60,7 @@ export default class TabBar {
     const tabs = shown.length ? shown : space.tabs;
     const focPane = focused()?.pane;
     const side = activeSidePanel();
-    const step = this.step;
+    const step = stepFor(unzoomed(this.width));
     const clear = clearBars();
     // Colors for what sits on the strip itself (not inside a glass pill).
     const on = clear ? CLEAR : { text: g.text, muted: g.muted, dim: t.dim, hover: g.hover, press: g.press, sep: g.sep };
@@ -200,10 +201,9 @@ export default class TabBar {
       .gap(6)
       .items_center()
       .on_size_change((size, cx) => {
-        const next = stepFor(size.width);
-        if (next === this.step) return;
-        this.step = next;
-        cx.notify();
+        const before = stepFor(unzoomed(this.width));
+        this.width = size.width;
+        if (stepFor(unzoomed(size.width)) !== before) cx.notify();
       })
       .when(!clear, (el) =>
         el

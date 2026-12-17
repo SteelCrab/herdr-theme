@@ -59,6 +59,13 @@ export function isDark() {
 // Tahoe): no fill, white words. Every wallpaper gradient is dark at the top,
 // in both appearances. The Liquid Glass wallpaper shows the real desktop, so
 // anything may be behind the bars: there they keep their glass.
+// `on_size_change` reports window pixels, which grow with the UI zoom; the
+// sizes a mod draws with do too. Steps compare a width in the mod's own
+// pixels: window pixels / zoom.
+export function unzoomed(px) {
+  return px / (Number(settings()?.zoom) || 1);
+}
+
 export function clearBars() {
   return (layoutOptions()?.wallpaper ?? "tahoe") !== "glass";
 }

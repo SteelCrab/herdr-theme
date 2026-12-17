@@ -7,22 +7,41 @@ import {
   glass,
   glassLight,
   isDark,
+  unzoomed,
   spaceTile,
   statusWord,
   toggleSidePanel,
 } from "./helpers.js";
 import { OPEN, openMenu } from "./menus.js";
 import { checkout, spaceIcon } from "./projects.js";
+import { activeAgents, openIslandList, programTile } from "./island.js";
 
 const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
-const BASE = 44;
-const MAG = [60, 52, 47]; // hovered, ±1, ±2
+// Magnification as a share of the tile size: hovered, ±1, ±2.
+const MAG = [1.36, 1.18, 1.07];
+const GAP = 5;
+const SEP = 9; // a 1px line with 4px on each side
+
+// The Dock fits the window (its own length along the edge): the tiles
+// shrink from 44 to 38 to 32 px; if that is not enough the agents fold into
+// one tile (it opens the agent list), then the spaces into one tile (it
+// opens Mission Control). FITS is tried in order; the first that fits wins.
+const FITS = [
+  { base: 44, agents: false, spaces: false },
+  { base: 38, agents: false, spaces: false },
+  { base: 32, agents: false, spaces: false },
+  { base: 32, agents: true, spaces: false },
+  { base: 32, agents: true, spaces: true },
+];
+function dockLength(fit, spaceCount, agentCount) {
+  const tiles = 5 + (fit.spaces ? 1 : spaceCount) + 1 + (agentCount ? (fit.agents ? 1 : agentCount) : 0) + 1;
+  const seps = agentCount ? 3 : 2;
+  const magnified = Math.round(fit.base * (MAG[0] + 2 * MAG[1] + 2 * MAG[2] - 5));
+  return 18 + tiles * fit.base + (tiles + seps - 1) * GAP + seps * SEP + magnified + 24;
+}
 
 const MOTION = { duration: 140, easing: "ease-out" };
 
-// The Dock panel: a Liquid Glass slab with Tahoe's large corner radius.
-const PANEL = 62;
-const PANEL_R = 24;
 
 // Tahoe icons catch light on their top half, like the glass around them.
 function shine(size) {
@@ -33,14 +52,16 @@ function shine(size) {
 export default class Dock {
   init() {
     this.hover = null;
+    this.room = Infinity;
   }
 
-  sizeFor(order, key) {
-    if (this.hover === null) return BASE;
+  sizeFor(order, key, base) {
+    if (this.hover === null) return base;
     const i = order.indexOf(key);
     const h = order.indexOf(this.hover);
-    if (i < 0 || h < 0) return BASE;
-    return MAG[Math.abs(i - h)] ?? BASE;
+    if (i < 0 || h < 0) return base;
+    const k = MAG[Math.abs(i - h)];
+    return k ? Math.round(base * k) : base;
   }
 
   render(cx) {
@@ -60,19 +81,48 @@ export default class Dock {
     });
     if (!checking()) setAgentOrder(sorted.map((a) => a.address));
 
+    const room = unzoomed(this.room);
+    const fit = FITS.find((f) => dockLength(f, allSpaces.length, sorted.length) <= room) ?? FITS[FITS.length - 1];
+    const base = fit.base;
+    const foldAgents = fit.agents && sorted.length > 1;
+    const foldSpaces = fit.spaces && allSpaces.length > 1;
+    const edge = vertical ? "left" : "bottom";
+
     // Every icon in Dock order, for magnification distances.
     const order = [
       "finder",
       "launchpad",
       "terminal",
       "mission",
-      ...allSpaces.map((s) => `space:${s.id}`),
+      "remote",
+      ...(foldSpaces ? ["spaces"] : allSpaces.map((s) => `space:${s.id}`)),
       "new-space",
-      ...sorted.map((a) => `agent:${a.address}`),
+      ...(foldAgents ? ["agents"] : sorted.map((a) => `agent:${a.address}`)),
       "settings",
     ];
 
-    const badge = (status, count) => {
+    const badge = (status, count, total) => {
+      // A folded tile: how many it holds, red when one of them needs you.
+      if (total) {
+        return div()
+          .absolute()
+          .top(-4)
+          .right(-5)
+          .min_w(17)
+          .h(17)
+          .px(4)
+          .rounded_full()
+          .bg(status === "blocked" ? "#ff3b30" : dark ? "#3a3a3c" : "#636366")
+          .border_1()
+          .border_color("#ffffff40")
+          .flex()
+          .items_center()
+          .justify_center()
+          .text_size(10.5)
+          .font_bold()
+          .text_color("#ffffff")
+          .child(String(total));
+      }
       if (status === "blocked") {
         return div()
           .absolute()
@@ -127,8 +177,8 @@ export default class Dock {
     // One Dock icon: a rounded tile that grows under the pointer, with a
     // running dot under (or beside) it.
     const icon = (key, tip, tile, onClick, opts = {}) => {
-      const size = this.sizeFor(order, key);
-      const b = badge(opts.status, opts.count);
+      const size = this.sizeFor(order, key, base);
+      const b = badge(opts.status, opts.count, opts.total);
       const dot = opts.running
         ? div().w(4).h(4).rounded_full().bg(opts.activeDot ? g.text : g.dot).opacity(opts.activeDot ? 1 : 0.65)
         : div().w(4).h(4);
@@ -154,7 +204,14 @@ export default class Dock {
           else if (this.hover === key) this.hover = null;
           cx.notify();
         })
-        .on_click(onClick)
+        .when(Boolean(onClick), (el) => el.on_click(onClick))
+        // A press that needs where the icon is (to open something beside it).
+        .when(Boolean(opts.press), (el) =>
+          el.on_mouse_down("left", (e, cx) => {
+            cx.stop_propagation();
+            opts.press(e);
+          }),
+        )
         .when(Boolean(opts.menu), (el) =>
           el.on_mouse_down("right", (e, cx) => {
             cx.stop_propagation();
@@ -178,6 +235,16 @@ export default class Dock {
         .justify_center()
         .child(shine(size))
         .child(svg(ICON(glyph)).size(Math.round(size * ratio)).text_color(glyphColor));
+
+    // macOS-style Dock menu, with 아이콘·색상 변경… first. Its height must be
+    // known to sit above the Dock, so the git check runs before it opens.
+    const spaceMenu = (s) => (e, cx) => {
+      const bounds = e?.bounds ?? null;
+      cx.spawn(async () => {
+        const git = await checkout(s);
+        openMenu("dockspace", { bounds }, { space: s.id, bounds, edge, git }, edge);
+      });
+    };
 
     const spaceItem = (s) => {
       const meta = spaceTile(s);
@@ -205,16 +272,7 @@ export default class Dock {
           activeDot: s.active,
           status: s.status,
           count: blockedHere,
-          // macOS-style Dock menu, with 아이콘·색상 변경… first. Its height must be
-          // known to sit above the Dock, so the git check runs before it opens.
-          menu: (e, cx) => {
-            const edge = vertical ? "left" : "bottom";
-            const bounds = e?.bounds ?? null;
-            cx.spawn(async () => {
-              const git = await checkout(s);
-              openMenu("dockspace", { bounds }, { space: s.id, bounds, edge, git }, edge);
-            });
-          },
+          menu: spaceMenu(s),
         },
       );
     };
@@ -247,8 +305,66 @@ export default class Dock {
         { running: true, activeDot: a.focused, status: a.status },
       );
 
+    const sepLen = Math.round(base * 0.82);
     const sep = () =>
-      vertical ? div().h(1).w(36).my(4).bg(g.sep) : div().w(1).h(36).mx(4).bg(g.sep);
+      vertical ? div().h(1).w(sepLen).my(4).bg(g.sep) : div().w(1).h(sepLen).mx(4).bg(g.sep);
+
+    // Folded agents: the most urgent one's program, with the count. It
+    // opens the agent list beside the Dock.
+    const lead = activeAgents(sorted)[0] ?? sorted[0];
+    const agentsTile = () =>
+      icon(
+        "agents",
+        `에이전트 ${sorted.length}개 — 누르면 목록`,
+        (size) =>
+          div()
+            .relative()
+            .size_full()
+            .rounded(Math.round(size * 0.24))
+            .border_1()
+            .border_color("#ffffff40")
+            .child(programTile(lead, size))
+            .child(shine(size)),
+        null,
+        {
+          running: true,
+          activeDot: sorted.some((a) => a.focused),
+          status: sorted.some((a) => a.status === "blocked") ? "blocked" : null,
+          total: sorted.length,
+          press: (e) => openIslandList(e.bounds, edge),
+        },
+      );
+
+    // Folded spaces: the active space's tile, with the count. It opens
+    // Mission Control; a right-click opens the active space's menu.
+    const spacesTile = () => {
+      const s = active ?? allSpaces[0];
+      return icon(
+        "spaces",
+        `스페이스 ${allSpaces.length}개 — 지금 ${s.name} (누르면 Mission Control)`,
+        (size) =>
+          div()
+            .relative()
+            .size_full()
+            .rounded(Math.round(size * 0.24))
+            .bg(spaceTile(s).to)
+            .border_1()
+            .border_color("#ffffffcc")
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(shine(size))
+            .child(svg(spaceIcon(s, cx, this)).size(Math.round(size * 0.5)).text_color("#ffffff")),
+        () => OPEN.mission(),
+        {
+          running: true,
+          activeDot: true,
+          status: allSpaces.some((x) => x.status === "blocked") ? "blocked" : null,
+          total: allSpaces.length,
+          menu: spaceMenu(s),
+        },
+      );
+    };
 
     const items = [
       icon("finder", "Finder — 파일 패널", plate("#6ac4ff", "#1a7cf5", "folder"), () => toggleSidePanel("files"), {
@@ -284,7 +400,7 @@ export default class Dock {
         },
       ),
       sep(),
-      ...allSpaces.map(spaceItem),
+      ...(foldSpaces ? [spacesTile()] : allSpaces.map(spaceItem)),
       icon(
         "new-space",
         "새 스페이스",
@@ -301,23 +417,26 @@ export default class Dock {
             .child(svg(ICON("plus")).size(Math.round(size * 0.4)).text_color(g.text)),
         () => run("space.new"),
       ),
-      ...(sorted.length ? [sep(), ...sorted.map(agentIcon)] : []),
+      ...(sorted.length ? [sep(), ...(foldAgents ? [agentsTile()] : sorted.map(agentIcon))] : []),
       sep(),
       icon("settings", "시스템 설정", plate("#a1a1a6", "#636366", "gear", "#ffffff", 0.58), () => run("app.settings")),
     ];
 
+    // The slab follows the tile size (62px and radius 24 at 44px tiles).
+    const slab = base + 18;
+    const slabR = Math.round(slab * 0.39);
     const panel = (vertical ? v_flex() : h_flex())
       .id("mac-dock")
       .relative()
       .flex_none()
-      .gap(5)
+      .gap(GAP)
       .bg(g.dock)
       .border_1()
       .border_color(g.dockRing)
-      .rounded(PANEL_R)
+      .rounded(slabR)
       .shadow_xl()
-      .when(!vertical, (el) => el.h(PANEL).px(9).pb(4).items_end().children(glassLight(g, PANEL_R, PANEL)))
-      .when(vertical, (el) => el.w(PANEL).py(9).pl(4).items_start())
+      .when(!vertical, (el) => el.h(slab).px(9).pb(4).items_end().children(glassLight(g, slabR, slab)))
+      .when(vertical, (el) => el.w(slab).py(9).pl(4).items_start())
       .on_hover((h, cx) => {
         if (!h && this.hover !== null) {
           this.hover = null;
@@ -326,8 +445,16 @@ export default class Dock {
       })
       .children(items);
 
+    // The room along the edge (window pixels) decides the fit (FITS).
+    const measure = (el) =>
+      el.on_size_change((size, cx) => {
+        const room = Math.round(vertical ? size.height : size.width);
+        if (Math.abs(room - this.room) < 2) return;
+        this.room = room;
+        cx.notify();
+      });
     return vertical
-      ? h_flex().size_full().pl(6).items_center().child(panel)
-      : v_flex().size_full().pb(6).items_center().justify_end().child(panel);
+      ? measure(h_flex().id("mac-dock-area").size_full().pl(6).items_center()).child(panel)
+      : measure(v_flex().id("mac-dock-area").size_full().pb(6).items_center().justify_end()).child(panel);
   }
 }

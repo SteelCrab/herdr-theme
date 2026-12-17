@@ -10,12 +10,40 @@ import {
   spaces,
   window as appWindow,
 } from "herdr";
-import { CLEAR, ICON, LIGHTS, clearBars, glass, host, menuClock, own, statusWord } from "./helpers.js";
+import { CLEAR, ICON, LIGHTS, activeSidePanel, clearBars, glass, host, menuClock, own, statusWord, unzoomed } from "./helpers.js";
 import { ISLAND, GROUPS, activeAgents, openIslandList, programTile, since, stateMark } from "./island.js";
 import { MENU_BAR, OPEN, openMenu } from "./menus.js";
 
-// The bar's width, for opening the agent list in the middle from a command.
+// The bar's width (the window's, in window pixels), for opening the agent
+// list in the middle from a command.
 let barWidth = 0;
+
+// A narrow window gives the panes its room: when it narrows past
+// PANEL_ROOM, an open side panel (Finder or Git) hides; when it widens back,
+// the panel the narrowing hid comes back, unless one was opened meanwhile.
+// A panel opened while the window is narrow is left alone.
+const PANEL_ROOM = 960;
+let wide = true;
+let foldedPanel = null;
+function fitPanel(width) {
+  if (checking()) return;
+  const nowWide = unzoomed(width) >= PANEL_ROOM;
+  if (nowWide === wide) return;
+  wide = nowWide;
+  if (!nowWide) {
+    const side = activeSidePanel();
+    if (side) {
+      foldedPanel = side;
+      run("layout.hide", { id: "panel" });
+    }
+    return;
+  }
+  if (foldedPanel && !activeSidePanel()) {
+    run("layout.select", { stack: "panel-body", child: foldedPanel });
+    run("layout.show", { id: "panel" });
+  }
+  foldedPanel = null;
+}
 
 // `macos.<name>` commands (palette, keys.json, `herdr-app do`) reach the menu bar.
 const COMMANDS = {
@@ -70,7 +98,7 @@ export default class MenuBar {
   init(_props, cx) {
     this.clock = menuClock();
     this.lightsHover = false;
-    this.step = 3;
+    this.width = Infinity;
     this.lastTitle = null;
     this.lastBadge = null;
     this.sampler = new Sampler();
@@ -241,7 +269,7 @@ export default class MenuBar {
       .child(trafficLight("mb-min", LIGHTS.min, LIGHTS.minRing, "minus", "window.minimize", this.lightsHover))
       .child(trafficLight("mb-zoom", LIGHTS.zoom, LIGHTS.zoomRing, "expand", "window.maximize", this.lightsHover));
 
-    const step = this.step;
+    const step = stepFor(unzoomed(this.width));
     const cpuLabel =
       host.cpu === null ? "—" : host.memUsed && step >= 3 ? `${host.cpu}%  ${host.memUsed}G` : `${host.cpu}%`;
 
@@ -286,10 +314,10 @@ export default class MenuBar {
       .when(systemLights, (el) => el.pl(78))
       .on_size_change((size, cx) => {
         barWidth = size.width;
-        const next = stepFor(size.width);
-        if (next === this.step) return;
-        this.step = next;
-        cx.notify();
+        fitPanel(size.width);
+        const before = stepFor(unzoomed(this.width));
+        this.width = size.width;
+        if (stepFor(unzoomed(size.width)) !== before) cx.notify();
       })
       .child(
         h_flex()
