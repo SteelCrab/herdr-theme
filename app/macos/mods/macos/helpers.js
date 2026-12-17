@@ -1,4 +1,4 @@
-import { svg, image } from "gpui-kit";
+import { div, svg, image } from "gpui-kit";
 import {
   appHome,
   checking,
@@ -9,6 +9,7 @@ import {
   readTextFile,
   run,
   settings,
+  spaces,
   theme,
   writeTextFile,
 } from "herdr";
@@ -45,43 +46,73 @@ export function isDark() {
   return settings()?.dark !== false;
 }
 
-// Frosted-glass surfaces over the wallpaper (alpha is fine in mod code).
+// Liquid Glass materials (alpha is fine in mod code). The layout blurs the
+// desktop behind the window, so bars and the Dock tint that blur: dark glass
+// with light text, or light glass with dark text. The tint is strong enough
+// to keep text readable over any wallpaper. Menus (`menu`) and large panels
+// (`sheet`) sit over terminal text, which is not blurred, so they are opaque:
+// any alpha there lets the terminal's text show through.
 export function glass(dark = isDark()) {
   return dark
     ? {
-        bar: "#1c1c1ed1",
+        bar: "#16161a99",
         text: "#f5f5f7",
         muted: "#d6d6db",
-        hover: "#ffffff24",
-        press: "#ffffff38",
-        dock: "#2a2a2cb8",
-        dockRing: "#ffffff2e",
-        strip: "#262628d9",
-        stripRing: "#ffffff1f",
-        menu: "#2a2a2cf2",
-        menuRing: "#ffffff26",
+        hover: "#ffffff1f",
+        press: "#ffffff33",
+        dock: "#2a2a2e8c",
+        dockRing: "#ffffff38",
+        strip: "#26262ab3",
+        stripRing: "#ffffff2e",
+        pill: "#ffffff26",
+        pillRing: "#ffffff3d",
+        sheen: "#ffffff12",
+        edge: "#ffffff66",
+        menu: "#252528",
+        menuRing: "#ffffff2b",
+        sheet: "#1e1e21",
+        tile: "#ffffff17",
+        tileRing: "#ffffff24",
         sep: "#ffffff1f",
         dot: "#e5e5ea",
         idleLight: "#4b4b4f",
         idleRing: "#3e3e42",
       }
     : {
-        bar: "#f6f6f8c7",
+        bar: "#ffffff8c",
         text: "#1d1d1f",
         muted: "#3a3a3c",
-        hover: "#0000001a",
-        press: "#0000002b",
-        dock: "#f4f4f7b0",
-        dockRing: "#ffffff99",
-        strip: "#f7f7f9d9",
-        stripRing: "#00000014",
-        menu: "#f6f6f8f5",
-        menuRing: "#0000001f",
+        hover: "#00000014",
+        press: "#00000024",
+        dock: "#ffffff73",
+        dockRing: "#ffffffbf",
+        strip: "#ffffffa6",
+        stripRing: "#ffffffcc",
+        pill: "#ffffffeb",
+        pillRing: "#ffffff",
+        sheen: "#ffffff38",
+        edge: "#ffffff",
+        menu: "#f7f7f9",
+        menuRing: "#0000001a",
+        sheet: "#f4f4f7",
+        tile: "#ffffffb3",
+        tileRing: "#ffffffe6",
         sep: "#0000001a",
         dot: "#3a3a3c",
         idleLight: "#d1d1d6",
         idleRing: "#bcbcc2",
       };
+}
+
+// The light on a Liquid Glass surface: a soft sheen over its top half and a
+// bright specular line along its top edge. Give it the surface's corner
+// radius and height. The surface must be `relative()`. Add these before the
+// content, so the content draws over them.
+export function glassLight(g, radius, height) {
+  return [
+    div().absolute().top_0().left_0().right_0().h(Math.round(height / 2)).rounded_t(radius).bg(g.sheen),
+    div().absolute().top_0().left(radius).right(radius).h(1).bg(g.edge),
+  ];
 }
 
 // Stop a press from reaching a `window_drag` block or the window behind.
@@ -181,7 +212,7 @@ export function dockShown() {
   return Boolean(d && !d.hidden);
 }
 
-// Space tiles get a stable color from their name, like app icons.
+// Space tiles get a color from their name, like app icons.
 const TILE_COLORS = [
   ["#5ac8fa", "#007aff"],
   ["#ff9f0a", "#ff6b00"],
@@ -193,19 +224,30 @@ const TILE_COLORS = [
   ["#a2845e", "#7a5c3a"],
 ];
 
-export function spaceTile(space, index = 0) {
-  const raw = (space?.name ?? "").trim();
-  let mark = "~";
-  if (raw && raw !== "~") {
-    const chars = [...raw];
-    const first =
-      chars.find((c) => /\p{Extended_Pictographic}|\p{L}|\p{N}/u.test(c)) ?? chars[0];
-    mark = first.toUpperCase();
-  }
-  let hash = index * 17;
+function nameHash(name) {
+  const raw = (name ?? "").trim();
+  let hash = 0;
   for (let i = 0; i < raw.length; i++) hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
-  const [from, to] = TILE_COLORS[hash % TILE_COLORS.length];
-  return { mark, from, to };
+  return hash;
+}
+
+// Up to eight spaces never share a color: in space order, a space whose
+// color is taken gets the next free one. The icon comes from `spaceIcon`.
+export function spaceTile(space) {
+  const n = TILE_COLORS.length;
+  const used = new Set();
+  let pick = nameHash(space?.name) % n;
+  for (const s of spaces()) {
+    let i = nameHash(s.name) % n;
+    for (let k = 0; k < n && used.has(i); k++) i = (i + 1) % n;
+    used.add(i);
+    if (s.id === space?.id) {
+      pick = i;
+      break;
+    }
+  }
+  const [from, to] = TILE_COLORS[pick];
+  return { from, to };
 }
 
 export function statusColor(status, t = theme()) {

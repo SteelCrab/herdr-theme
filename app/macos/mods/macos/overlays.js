@@ -42,6 +42,7 @@ import {
 } from "./helpers.js";
 import { OPEN, ROW_H, SEP, SEP_H, activate, hintFor, menuItems } from "./menus.js";
 import { loadHostFacts, platformKind } from "./sysinfo.js";
+import { spaceIcon } from "./projects.js";
 
 const KNOWN_KEY = "new-menu.agents";
 
@@ -197,7 +198,7 @@ export class SpotlightOverlay {
       this.at = 0;
       cx.notify();
     });
-    this.input.on("submit", () => this.go(this.results()[this.at]));
+    this.input.on("submit", (_e, cx) => this.go(this.results(cx)[this.at]));
     this.input.focus();
     cx.timer.after(250, () => this.input.focus());
     if (checking()) return;
@@ -214,7 +215,7 @@ export class SpotlightOverlay {
     this.input?.release?.();
   }
 
-  results() {
+  results(cx) {
     const q = this.query.trim().toLowerCase();
     const space = spaces().find((s) => s.active);
     const allPanes = panes();
@@ -256,15 +257,12 @@ export class SpotlightOverlay {
           return div()
             .w(26)
             .h(26)
-            .rounded(6)
+            .rounded(7)
             .bg(m.to)
             .flex()
             .items_center()
             .justify_center()
-            .text_size(12)
-            .font_bold()
-            .text_color("#ffffff")
-            .child(m.mark);
+            .child(svg(spaceIcon(s, cx, this)).size(14).text_color("#ffffff"));
         },
         rank: 5,
         go: () => run("space.select", { id: s.id }),
@@ -322,10 +320,10 @@ export class SpotlightOverlay {
     r.go();
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const g = glass();
-    const results = this.results();
+    const results = this.results(cx);
     if (this.at >= results.length) this.at = Math.max(0, results.length - 1);
 
     return v_flex()
@@ -885,199 +883,384 @@ export class LaunchpadOverlay {
 
 // ───────────────────────── Mission Control ─────────────────────────
 
+// Window cards keep a window's shape and get a label under them.
+const MC_GAP = 24;
+const MC_LABEL = 30;
+const MC_RATIO = 0.62;
+const MC_MIN_W = 200;
+const MC_MAX_W = 640;
+// Space thumbnails: a small desktop with its tabs as windows.
+const THUMB_W = 156;
+const THUMB_H = 92;
+
+// The card width that fits `n` cards into `w`×`h`: try every column count
+// and keep the one that gives the largest cards.
+function fitCards(n, w, h) {
+  let best = 0;
+  for (let cols = 1; cols <= Math.max(1, n); cols++) {
+    const rows = Math.ceil(n / cols);
+    const byW = (w - (cols - 1) * MC_GAP) / cols;
+    const byH = ((h - (rows - 1) * MC_GAP) / rows - MC_LABEL) / MC_RATIO;
+    best = Math.max(best, Math.min(MC_MAX_W, byW, byH));
+  }
+  return Math.floor(Math.max(MC_MIN_W, best));
+}
+
+// A glass round button (close).
+function glassButton(id, icon, tip, g, onClick) {
+  return div()
+    .id(id)
+    .w(30)
+    .h(30)
+    .flex_none()
+    .rounded_full()
+    .bg(g.tile)
+    .border_1()
+    .border_color(g.tileRing)
+    .flex()
+    .items_center()
+    .justify_center()
+    .cursor_pointer()
+    .tooltip(tip)
+    .text_color(g.muted)
+    .hover((s) => s.bg(g.press).text_color(g.text))
+    .on_click(onClick)
+    .child(svg(ICON(icon)).size(11));
+}
+
 export class MissionControlOverlay {
   init(_p, cx) {
     this.preview = {};
+    this.reading = new Set();
+    this.area = null;
     if (checking()) return;
+    // Previews stay live while Mission Control is open.
+    cx.timer.every(3000, (cx) => this.readPreviews(cx, true));
+  }
+
+  // Reads the last lines of each shown tab's lead terminal. Without `again`,
+  // only tabs that have no preview yet.
+  readPreviews(cx, again = false) {
     const space = spaces().find((s) => s.active);
     const allPanes = panes();
+    const todo = (space?.tabs ?? []).filter((tab) => !this.reading.has(tab.id) && (again || !this.preview[tab.id]));
+    if (!todo.length) return;
+    for (const tab of todo) this.reading.add(tab.id);
     cx.spawn(async (cx) => {
-      for (const tab of space?.tabs ?? []) {
+      for (const tab of todo) {
         const lead = leadPane(allPanes, tab.id);
-        if (!lead?.terminal) continue;
         try {
-          const r = await hc(["read", lead.terminal, "--lines", "40"]);
-          if (r.code === 0) {
-            const lines = r.stdout.split("\n").map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
-            this.preview[tab.id] = lines.slice(-6);
-            cx.notify();
+          if (lead?.terminal) {
+            const r = await hc(["read", lead.terminal, "--lines", "40"]);
+            if (r.code === 0) {
+              const lines = r.stdout.split("\n").map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
+              this.preview[tab.id] = lines.slice(-16);
+            }
           }
         } catch {}
+        this.reading.delete(tab.id);
+        cx.notify();
       }
     });
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const g = glass();
     const all = spaces();
     const space = all.find((s) => s.active) ?? all[0];
     const allPanes = panes();
+    const tabs = space?.tabs ?? [];
+    if (!checking()) this.readPreviews(cx);
 
-    const thumb = (s, idx) => {
-      const m = spaceTile(s, idx);
+    // A space as a small desktop: its color, its tabs as cascading windows,
+    // its project icon and its status.
+    const thumb = (s) => {
+      const m = spaceTile(s);
+      const shown = [...s.tabs].sort((a, b) => Number(a.active) - Number(b.active)).slice(-3);
+      const win = (tab, i) =>
+        div()
+          .absolute()
+          .left(36 + i * 16)
+          .top(12 + i * 10)
+          .w(86)
+          .h(52)
+          .rounded(6)
+          .bg(t.background)
+          .border_1()
+          .border_color(tab.active ? "#ffffffcc" : "#00000026")
+          .shadow_md()
+          .child(
+            h_flex()
+              .h(10)
+              .px(4)
+              .gap(2)
+              .items_center()
+              .child(div().w(3).h(3).rounded_full().bg(LIGHTS.close))
+              .child(div().w(3).h(3).rounded_full().bg(LIGHTS.min))
+              .child(div().w(3).h(3).rounded_full().bg(LIGHTS.zoom)),
+          )
+          .child(
+            v_flex()
+              .px(5)
+              .gap(3)
+              .child(div().h(2).w(46).rounded_full().bg(t.dim).opacity(0.5))
+              .child(div().h(2).w(60).rounded_full().bg(t.dim).opacity(0.35))
+              .child(div().h(2).w(34).rounded_full().bg(t.dim).opacity(0.35)),
+          );
       return v_flex()
         .id(`mc-space-${s.id}`)
-        .w(150)
         .flex_none()
-        .gap(5)
+        .gap(6)
         .items_center()
         .cursor_pointer()
-        .on_click(() => run("space.select", { id: s.id }))
+        .tooltip(`${s.name} — 탭 ${s.tabs.length}개 (두 번 누르면 이동)`)
+        .on_click((e) => {
+          run("space.select", { id: s.id });
+          if (e.click_count >= 2) closeSelf();
+        })
         .child(
           div()
-            .w(150)
-            .h(86)
-            .rounded(10)
+            .relative()
+            .w(THUMB_W)
+            .h(THUMB_H)
+            .rounded(12)
             .bg(m.to)
             .border_2()
-            .border_color(s.active ? "#ffffff" : "#ffffff26")
-            .hover((st) => st.border_color("#ffffffaa"))
-            .p(8)
-            .flex()
-            .flex_col()
-            .justify_between()
+            .border_color(s.active ? t.accent : "#ffffff33")
+            .hover((st) => st.border_color(s.active ? t.accent : "#ffffffb3"))
+            .shadow_md()
+            .children(shown.map(win))
             .child(
-              h_flex()
-                .justify_between()
-                .child(div().text_size(18).font_bold().text_color("#ffffff").child(m.mark))
-                .when(Boolean(s.status), (el) =>
-                  el.child(div().w(9).h(9).rounded_full().bg(statusColor(s.status, t)).border_1().border_color("#ffffff")),
-                ),
+              div()
+                .id(`mc-space-icon-${s.id}`)
+                .absolute()
+                .left(8)
+                .bottom(8)
+                .w(24)
+                .h(24)
+                .rounded(7)
+                .bg("#ffffff38")
+                .border_1()
+                .border_color("#ffffff66")
+                .flex()
+                .items_center()
+                .justify_center()
+                .tooltip("스페이스 아이콘 바꾸기")
+                .hover((st) => st.bg("#ffffff66"))
+                .on_mouse_down("left", (e, cx) => {
+                  cx.stop_propagation();
+                  OPEN.spaceIcon(s.id, e);
+                })
+                .child(svg(spaceIcon(s, cx, this)).size(13).text_color("#ffffff")),
             )
-            .child(div().text_size(10.5).text_color("#ffffffd9").child(`탭 ${s.tabs.length}개`)),
+            .when(Boolean(s.status), (el) =>
+              el.child(
+                div()
+                  .absolute()
+                  .top(7)
+                  .right(7)
+                  .w(9)
+                  .h(9)
+                  .rounded_full()
+                  .bg(statusColor(s.status, t))
+                  .border_1()
+                  .border_color("#ffffff"),
+              ),
+            ),
         )
-        .child(div().max_w(150).truncate().text_size(12).text_color("#f5f5f7").child(s.name));
+        .child(
+          div()
+            .max_w(THUMB_W)
+            .truncate()
+            .text_size(12)
+            .text_color(s.active ? t.foreground : t.muted)
+            .when(s.active, (d) => d.font_semibold())
+            .child(s.name),
+        );
     };
+
+    const newSpace = div()
+      .id("mc-new-space")
+      .w(52)
+      .h(THUMB_H)
+      .flex_none()
+      .rounded(12)
+      .border_1()
+      .border_color(g.tileRing)
+      .bg(g.tile)
+      .cursor_pointer()
+      .hover((s) => s.bg(g.press))
+      .flex()
+      .items_center()
+      .justify_center()
+      .tooltip("새로운 스페이스")
+      .on_click(then(() => run("space.new")))
+      .child(svg(ICON("plus")).size(18).text_color(g.text));
+
+    // Card size from the space left for the windows.
+    const area = this.area ?? { width: 900, height: 420 };
+    const cw = fitCards(tabs.length, area.width, area.height);
+    const ch = Math.round(cw * MC_RATIO);
+    const cols = Math.max(1, Math.floor((area.width + MC_GAP) / (cw + MC_GAP)));
+    const rows = Math.ceil(tabs.length / cols);
+    const fits = rows * (ch + MC_LABEL) + (rows - 1) * MC_GAP <= area.height;
+    const fontSize = Math.max(9, Math.min(12, cw / 36));
+    const lineCount = Math.max(2, Math.floor((ch - 28 - 16) / (fontSize * 1.4)));
 
     const windowCard = (tab) => {
       const lead = leadPane(allPanes, tab.id);
       const title = tabLabel(tab, lead);
       const where = shortPath(lead?.cwd) || "~";
-      const lines = this.preview[tab.id] ?? [`${userName()}@${host.name || "localhost"} ${where} %`];
-      return v_flex()
+      const lines = (this.preview[tab.id] ?? [`${userName()}@${host.name || "localhost"} ${where} %`]).slice(-lineCount);
+      const go = then(() => {
+        if (tab.settled) run("tab.unsettle", { id: tab.id });
+        run("tab.select", { id: tab.id });
+      });
+      const card = v_flex()
         .id(`mc-tab-${tab.id}`)
-        .w(300)
-        .h(186)
+        .w(cw)
+        .h(ch)
         .flex_none()
-        .rounded(11)
+        .rounded(14)
         .bg(t.background)
         .border_1()
         .border_color(tab.active ? t.accent : t.border)
-        .when(Boolean(tab.settled), (el) => el.opacity(0.6))
-        .shadow_lg()
+        .when(Boolean(tab.settled), (el) => el.opacity(0.55))
+        .shadow_xl()
         .cursor_pointer()
         .hover((s) => s.border_color(t.accent))
-        .on_click(
-          then(() => {
-            if (tab.settled) run("tab.unsettle", { id: tab.id });
-            run("tab.select", { id: tab.id });
-          }),
-        )
+        .on_click(go)
         .child(
           h_flex()
-            .h(26)
+            .h(28)
             .flex_none()
-            .px(9)
+            .px(11)
             .gap(6)
             .items_center()
-            .rounded_t(11)
-            .bg(t.chrome)
-            .border_b_1()
-            .border_color(t.border)
-            .child(div().w(9).h(9).rounded_full().bg(LIGHTS.close))
-            .child(div().w(9).h(9).rounded_full().bg(LIGHTS.min))
-            .child(div().w(9).h(9).rounded_full().bg(LIGHTS.zoom))
+            .child(div().w(10).h(10).rounded_full().bg(LIGHTS.close))
+            .child(div().w(10).h(10).rounded_full().bg(LIGHTS.min))
+            .child(div().w(10).h(10).rounded_full().bg(LIGHTS.zoom))
             .child(
-              h_flex()
+              div()
                 .flex_1()
                 .min_w(0)
-                .gap(5)
+                .truncate()
+                .text_size(11.5)
+                .font_semibold()
+                .text_color(t.muted)
+                .flex()
                 .justify_center()
-                .items_center()
-                .child(programGraphic(lead?.program, 11, t.muted))
-                .child(div().min_w(0).truncate().text_size(11.5).font_semibold().child(title)),
+                .child(where),
             )
-            .when(Boolean(tab.status), (el) =>
-              el.child(div().w(7).h(7).rounded_full().bg(statusColor(tab.status, t))),
+            .child(
+              div()
+                .w(10)
+                .flex_none()
+                .when(Boolean(tab.status), (el) =>
+                  el.child(div().w(8).h(8).rounded_full().bg(statusColor(tab.status, t))),
+                ),
             ),
         )
         .child(
           v_flex()
             .flex_1()
             .min_h(0)
-            .p(8)
+            .px(12)
+            .pb(10)
             .gap(1)
             .overflow_hidden()
             .font_family(settings()?.font_family ?? "Geist Mono")
-            .text_size(10)
-            .text_color(t.muted)
+            .text_size(fontSize)
+            .text_color(t.foreground)
+            .opacity(0.85)
             .children(lines.map((l) => div().truncate().child(l))),
-        )
-        .child(
-          h_flex()
-            .h(22)
-            .flex_none()
-            .px(9)
-            .justify_between()
-            .items_center()
-            .text_size(10.5)
-            .text_color(t.dim)
-            .child(div().truncate().child(where))
-            .child(div().child(tab.settled ? "최소화됨" : `창 ${tab.panes}개`)),
         );
+      // Under the window: its program's icon and title, like macOS.
+      const label = h_flex()
+        .h(MC_LABEL - 8)
+        .max_w(cw)
+        .px(10)
+        .gap(6)
+        .items_center()
+        .rounded_full()
+        .when(tab.active, (el) => el.bg(g.tile).border_1().border_color(g.tileRing))
+        .child(programGraphic(lead?.program, 15, t.foreground))
+        .child(
+          div()
+            .min_w(0)
+            .truncate()
+            .text_size(12.5)
+            .text_color(t.foreground)
+            .when(tab.active, (d) => d.font_semibold())
+            .child(title),
+        )
+        .when(tab.panes > 1 || tab.settled, (el) =>
+          el.child(div().flex_none().text_size(11).text_color(t.dim).child(tab.settled ? "최소화됨" : `창 ${tab.panes}개`)),
+        );
+      return v_flex().flex_none().w(cw).gap(8).items_center().child(card).child(label);
     };
 
     return v_flex()
       .id("mac-mission")
+      .relative()
       .size_full()
-      .p(18)
-      .gap(16)
-      .rounded(20)
-      .bg("#141416ee")
+      .px(26)
+      .pt(20)
+      .pb(22)
+      .gap(18)
+      .rounded(26)
+      .bg(g.sheet)
       .border_1()
-      .border_color("#ffffff1f")
-      .shadow_lg()
+      .border_color(g.menuRing)
+      .shadow_2xl()
+      .text_color(t.foreground)
+      .child(div().absolute().top_0().left(26).right(26).h(1).bg(g.edge))
+      // Spaces bar: a glass strip of desktops, centered.
       .child(
         h_flex()
-          .gap(12)
-          .items_start()
+          .flex_none()
+          .justify_center()
           .child(
             h_flex()
-              .flex_1()
-              .min_w(0)
-              .gap(12)
+              .id("mc-spaces")
+              .max_w_full()
+              .px(16)
+              .pt(12)
+              .pb(10)
+              .gap(16)
+              .items_start()
+              .rounded(24)
+              .bg(g.tile)
+              .border_1()
+              .border_color(g.tileRing)
               .overflow_x_scroll()
               .children(all.map(thumb))
-              .child(
-                div()
-                  .id("mc-new-space")
-                  .w(64)
-                  .h(86)
-                  .flex_none()
-                  .rounded(10)
-                  .border_1()
-                  .border_color("#ffffff33")
-                  .bg("#ffffff12")
-                  .cursor_pointer()
-                  .hover((s) => s.bg("#ffffff26"))
-                  .flex()
-                  .items_center()
-                  .justify_center()
-                  .tooltip("새로운 스페이스")
-                  .on_click(then(() => run("space.new")))
-                  .child(svg(ICON("plus")).size(18).text_color("#ffffff")),
-              ),
-          )
-          .child(closeLight("mc-close")),
+              .child(newSpace),
+          ),
       )
-      .child(div().h(1).flex_none().bg("#ffffff1f"))
       .child(
         h_flex()
-          .gap(8)
+          .flex_none()
+          .gap(10)
           .items_center()
-          .child(div().text_size(14).font_bold().text_color("#f5f5f7").child(space?.name ?? ""))
-          .child(div().text_size(12).text_color("#ffffff99").child(`창 ${space?.tabs.length ?? 0}개`)),
+          .when(Boolean(space), (el) =>
+            el.child(
+              div()
+                .w(22)
+                .h(22)
+                .rounded(7)
+                .bg(spaceTile(space).to)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(svg(spaceIcon(space, cx, this)).size(12).text_color("#ffffff")),
+            ),
+          )
+          .child(div().text_size(15).font_bold().child(space?.name ?? ""))
+          .child(div().text_size(12).text_color(t.dim).child(`창 ${tabs.length}개`))
+          .child(div().flex_1())
+          .child(div().text_size(11.5).text_color(t.dim).child("창을 누르면 이동 · Esc 닫기")),
       )
       .child(
         h_flex()
@@ -1085,11 +1268,25 @@ export class MissionControlOverlay {
           .flex_1()
           .min_h(0)
           .flex_wrap()
-          .content_start()
-          .gap(16)
+          .justify_center()
+          .when(fits, (el) => el.content_center())
+          .when(!fits, (el) => el.content_start())
+          .gap(MC_GAP)
           .overflow_y_scrollbar()
-          .children((space?.tabs ?? []).map(windowCard)),
-      );
+          .on_size_change((size, cx) => {
+            const zoom = settings()?.zoom || 1;
+            const next = { width: size.width / zoom, height: size.height / zoom };
+            if (!this.area || Math.abs(this.area.width - next.width) > 1 || Math.abs(this.area.height - next.height) > 1) {
+              this.area = next;
+              cx.notify();
+            }
+          })
+          .when(tabs.length === 0, (el) =>
+            el.child(div().text_size(13).text_color(t.dim).child("이 스페이스에는 창이 없습니다")),
+          )
+          .children(tabs.map(windowCard)),
+      )
+      .child(div().absolute().top(18).right(18).child(glassButton("mc-close", "close", "닫기", g, () => closeSelf())));
   }
 }
 

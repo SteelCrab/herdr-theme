@@ -11,23 +11,29 @@
   "ui_font": "Geist",
   "terminal_padding": [8, 12],
   "terminal_line_height": 1.08,
-  "background": {
-    "gradient": ["#1b3a78", "#8b4c9f"],
-    "angle": 160
-  },
+  "window_blur": true,
+  "background": "#00000000",
   "options": {
     "wallpaper": {
       "kind": "choice",
       "label": "Desktop wallpaper",
-      "description": "The gradient behind the menu bar, windows and Dock.",
-      "default": "sequoia",
+      "description": "What shows behind the menu bar, windows and Dock. Liquid Glass shows your real desktop, blurred.",
+      "default": "tahoe",
       "choices": [
+        { "value": "glass", "label": "Liquid Glass (your desktop)" },
+        { "value": "tahoe", "label": "Tahoe Blue" },
         { "value": "sequoia", "label": "Sequoia Blue" },
         { "value": "sonoma", "label": "Sonoma Hills" },
         { "value": "bigsur", "label": "Big Sur Dusk" },
         { "value": "graphite", "label": "Graphite" }
       ],
       "set": {
+        "tahoe": {
+          "root": { "background": { "gradient": ["#0a2463", "#4aa3e8"], "angle": 160 } }
+        },
+        "sequoia": {
+          "root": { "background": { "gradient": ["#1b3a78", "#8b4c9f"], "angle": 160 } }
+        },
         "sonoma": {
           "root": { "background": { "gradient": ["#2f6f5e", "#d4955a"], "angle": 165 } }
         },
@@ -71,12 +77,12 @@
       ],
       "set": {
         "compact": {
-          "work": { "padding": [4, 4], "gap": 4 },
+          "work": { "padding": [4, 6], "gap": 4 },
           "workspace-body": { "gap": 4 },
           "main": { "content": { "pane": { "gap": 4 } } }
         },
         "spacious": {
-          "work": { "padding": [10, 16], "gap": 10 },
+          "work": { "padding": [12, 18], "gap": 12 },
           "workspace-body": { "gap": 14 },
           "main": { "content": { "pane": { "gap": 16 } } }
         }
@@ -101,20 +107,20 @@
           "id": "dock-left",
           "type": "block",
           "hidden": true,
-          "size": { "px": 78 },
+          "size": { "px": 82 },
           "content": { "mod": "macos", "props": { "role": "dock", "edge": "left" } }
         },
         {
           "id": "work",
           "type": "column",
           "resizable": false,
-          "padding": [6, 10],
-          "gap": 6,
+          "padding": [8, 12],
+          "gap": 8,
           "children": [
             {
               "id": "tabs",
               "type": "block",
-              "size": { "px": 34 },
+              "size": { "px": 38 },
               "content": { "mod": "macos", "props": { "role": "tabbar" } }
             },
             {
@@ -129,7 +135,8 @@
                     "tab": "active",
                     "pane": {
                       "gap": 10,
-                      "radius": 11,
+                      "radius": 16,
+                      "shadow": "lg",
                       "background": "background",
                       "border": { "width": 1, "color": "border" },
                       "focus": { "width": 1, "color": "input" },
@@ -137,7 +144,7 @@
                       "lone": true,
                       "header": {
                         "content": { "mod": "macos", "props": { "role": "titlebar" } },
-                        "height": 30,
+                        "height": 32,
                         "position": "top",
                         "reveal": "always"
                       }
@@ -151,7 +158,8 @@
                   "size": { "px": 340 },
                   "min": 260,
                   "max": 820,
-                  "radius": 11,
+                  "radius": 16,
+                  "shadow": "lg",
                   "background": "surface",
                   "border": { "width": 1, "color": "border" },
                   "children": [
@@ -183,7 +191,7 @@
     {
       "id": "dock",
       "type": "block",
-      "size": { "px": 76 },
+      "size": { "px": 80 },
       "content": { "mod": "macos", "props": { "role": "dock", "edge": "bottom" } }
     }
   ]

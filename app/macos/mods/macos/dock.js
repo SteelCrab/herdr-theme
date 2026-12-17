@@ -5,18 +5,30 @@ import {
   ICON,
   activeSidePanel,
   glass,
+  glassLight,
   isDark,
   spaceTile,
   statusWord,
   toggleSidePanel,
 } from "./helpers.js";
 import { OPEN } from "./menus.js";
+import { spaceIcon } from "./projects.js";
 
 const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BASE = 44;
 const MAG = [60, 52, 47]; // hovered, ±1, ±2
 
 const MOTION = { duration: 140, easing: "ease-out" };
+
+// The Dock panel: a Liquid Glass slab with Tahoe's large corner radius.
+const PANEL = 62;
+const PANEL_R = 24;
+
+// Tahoe icons catch light on their top half, like the glass around them.
+function shine(size) {
+  const r = Math.round(size * 0.24);
+  return div().absolute().top_0().left_0().right_0().h(Math.round(size / 2)).rounded_t(r).bg("#ffffff24");
+}
 
 export default class Dock {
   init() {
@@ -31,7 +43,7 @@ export default class Dock {
     return MAG[Math.abs(i - h)] ?? BASE;
   }
 
-  render() {
+  render(cx) {
     const g = glass();
     const dark = isDark();
     const vertical = props()?.edge === "left";
@@ -155,18 +167,20 @@ export default class Dock {
     // A tile drawn like an app icon: gradient plate and a white glyph.
     const plate = (from, to, glyph, glyphColor = "#ffffff", ratio = 0.5) => (size) =>
       div()
+        .relative()
         .size_full()
         .rounded(Math.round(size * 0.24))
         .bg(to)
         .border_1()
-        .border_color("#ffffff26")
+        .border_color("#ffffff40")
         .flex()
         .items_center()
         .justify_center()
+        .child(shine(size))
         .child(svg(ICON(glyph)).size(Math.round(size * ratio)).text_color(glyphColor));
 
-    const spaceIcon = (s, idx) => {
-      const meta = spaceTile(s, idx);
+    const spaceItem = (s) => {
+      const meta = spaceTile(s);
       const tip = `${s.name}${s.machine ? ` @${s.machine}` : ""}${s.branch ? ` · ${s.branch}` : ""} — 탭 ${s.tabs?.length ?? 0}개${s.status ? ` · ${statusWord(s.status)}` : ""}`;
       const blockedHere = agents().filter((a) => a.space === s.id && a.status === "blocked").length;
       return icon(
@@ -174,18 +188,17 @@ export default class Dock {
         tip,
         (size) =>
           div()
+            .relative()
             .size_full()
             .rounded(Math.round(size * 0.24))
             .bg(meta.to)
             .border_1()
-            .border_color(s.active ? "#ffffffaa" : "#ffffff26")
+            .border_color(s.active ? "#ffffffcc" : "#ffffff40")
             .flex()
             .items_center()
             .justify_center()
-            .text_size(Math.round(size * 0.42))
-            .font_bold()
-            .text_color("#ffffff")
-            .child(s.machine ? svg(ICON("server")).size(Math.round(size * 0.46)).text_color("#ffffff") : meta.mark),
+            .child(shine(size))
+            .child(svg(spaceIcon(s, cx, this)).size(Math.round(size * 0.5)).text_color("#ffffff")),
         () => run("space.select", { id: s.id }),
         {
           running: true,
@@ -210,14 +223,16 @@ export default class Dock {
               : image(a.program.icon).w(Math.round(size * 0.6)).h(Math.round(size * 0.6))
             : svg(ICON("terminal")).size(Math.round(size * 0.5)).text_color("#ffffff");
           return div()
+            .relative()
             .size_full()
             .rounded(Math.round(size * 0.24))
             .bg(tileBg)
             .border_1()
-            .border_color(a.focused ? "#ffffffb0" : "#ffffff26")
+            .border_color(a.focused ? "#ffffffcc" : "#ffffff40")
             .flex()
             .items_center()
             .justify_center()
+            .child(shine(size))
             .child(glyph);
         },
         () => run("agent.focus", { terminal: a.address }),
@@ -250,7 +265,7 @@ export default class Dock {
         OPEN.mission(),
       ),
       sep(),
-      ...allSpaces.map(spaceIcon),
+      ...allSpaces.map(spaceItem),
       icon(
         "new-space",
         "새 스페이스",
@@ -259,8 +274,8 @@ export default class Dock {
             .size_full()
             .rounded(Math.round(size * 0.24))
             .border_1()
-            .border_color(g.dockRing)
-            .bg(g.hover)
+            .border_color(g.tileRing)
+            .bg(g.tile)
             .flex()
             .items_center()
             .justify_center()
@@ -274,15 +289,16 @@ export default class Dock {
 
     const panel = (vertical ? v_flex() : h_flex())
       .id("mac-dock")
+      .relative()
       .flex_none()
       .gap(5)
       .bg(g.dock)
       .border_1()
       .border_color(g.dockRing)
-      .rounded(18)
-      .shadow_lg()
-      .when(!vertical, (el) => el.h(58).px(7).pt(6).items_end())
-      .when(vertical, (el) => el.w(58).py(7).pl(2).items_start())
+      .rounded(PANEL_R)
+      .shadow_xl()
+      .when(!vertical, (el) => el.h(PANEL).px(9).pb(4).items_end().children(glassLight(g, PANEL_R, PANEL)))
+      .when(vertical, (el) => el.w(PANEL).py(9).pl(4).items_start())
       .on_hover((h, cx) => {
         if (!h && this.hover !== null) {
           this.hover = null;

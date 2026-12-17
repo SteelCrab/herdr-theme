@@ -22,6 +22,7 @@ const COMMANDS = {
   notifications: () => OPEN.notifications(),
   about: () => OPEN.about(),
   apple: () => openMenu("apple"),
+  space_icon: () => OPEN.spaceIcon(spaces().find((s) => s.active)?.id),
 };
 import { Sampler, loadHostFacts } from "./sysinfo.js";
 
@@ -87,10 +88,10 @@ export default class MenuBar {
     return h_flex()
       .id(id)
       .h(22)
-      .px(8)
+      .px(9)
       .flex_none()
       .items_center()
-      .rounded(5)
+      .rounded_full()
       .cursor_pointer()
       .when(Boolean(tip), (el) => el.tooltip(tip))
       .hover((s) => s.bg(g.hover))

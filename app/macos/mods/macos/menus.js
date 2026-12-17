@@ -8,6 +8,7 @@ import {
   setAppearance,
   toggleSidePanel,
 } from "./helpers.js";
+import { PICKER_H, PICKER_W } from "./iconpicker.js";
 
 export const SEP = "sep";
 
@@ -15,12 +16,18 @@ export const SEP = "sep";
 export const OPEN = {
   about: () => openRole("about", { kind: "dialog", width: 560, height: 330 }),
   spotlight: () => openRole("spotlight", { kind: "dialog", width: 640, height: 430 }),
-  mission: () => openRole("mission", { kind: "dialog", width: 0.86, height: 0.8 }),
+  mission: () => openRole("mission", { kind: "dialog", width: 0.92, height: 0.88 }),
   launchpad: () => openRole("launchpad", { kind: "dialog", width: 0.82, height: 0.78 }),
   control: () => openRole("control", { kind: "popup", width: 330, height: 384, at: { x: 100000, y: 30 } }),
   notifications: () =>
     openRole("notifications", { kind: "popup", width: 360, height: 0.86, at: { x: 100000, y: 30 } }),
   newMenu: () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
+  // The space icon picker: under the pressed element, else in the middle.
+  spaceIcon: (space, e) => {
+    const b = e?.bounds;
+    const place = b ? { kind: "popup", at: { x: b.x, y: b.y + b.height + 6 } } : { kind: "dialog" };
+    return openRole("spaceicon", { ...place, width: PICKER_W, height: PICKER_H, props: { space } });
+  },
 };
 
 const act = (label, action, args, extra = {}) => ({ label, action, args, ...extra });
@@ -100,6 +107,7 @@ export function menuItems(menu) {
         act("다음 탭", "tab.next"),
         act("이전 탭", "tab.prev"),
         fn("Mission Control", OPEN.mission),
+        fn("스페이스 아이콘 변경…", () => OPEN.spaceIcon(spaces().find((s) => s.active)?.id)),
         SEP,
         ...list.map((s) => act(s.name, "space.select", { id: s.id }, { checked: s.active, key: "" })),
       ];

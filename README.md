@@ -4,7 +4,7 @@ Herdr용 테마 모음입니다. 데스크톱 앱(**Herdr App**) 테마 두 가�
 
 | 테마 | 대상 | 폴더 | 설명 |
 |---|---|---|---|
-| **macOS** | Herdr App | [`app/macos`](app/macos) | 메뉴 막대, Dock, 신호등 버튼 창, Spotlight·제어 센터·알림 센터·Launchpad·Mission Control. 라이트/다크 자동 전환 |
+| **macOS** | Herdr App | [`app/macos`](app/macos) | macOS Tahoe Liquid Glass. 유리 메뉴 막대·탭 막대·Dock, 신호등 버튼 창, 프로젝트 아이콘 스페이스(직접 고르기 가능), Spotlight·제어 센터·알림 센터·Launchpad·Mission Control. 라이트/다크 자동 전환 |
 | **Ubuntu GNOME** | Herdr App | [`app/ubuntu`](app/ubuntu) | Yaru·Aubergine 상단 바와 Ubuntu Dock, GTK 헤더바, 칸반 보드, SSH·머신 허브 |
 | **Lavender Dusk** | herdr TUI | [`tui`](tui) | 터미널 앱용 색상·상태 바·에이전트 보드 플러그인 |
 

@@ -4,6 +4,7 @@ import MenuBar from "./menubar.js";
 import Dock from "./dock.js";
 import TabBar from "./tabbar.js";
 import TitleBar from "./titlebar.js";
+import SpaceIconPicker from "./iconpicker.js";
 import {
   MenuOverlay,
   SpotlightOverlay,
@@ -26,6 +27,7 @@ const ROLES = {
   launchpad: LaunchpadOverlay,
   mission: MissionControlOverlay,
   about: AboutOverlay,
+  spaceicon: SpaceIconPicker,
 };
 
 // One mod, many roles: the layout and overlays pass `props().role`.
