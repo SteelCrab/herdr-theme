@@ -11,11 +11,13 @@
 
 ## 적용 방법
 
-1. 저장소를 받습니다.
+저장소 루트의 `./install.sh tui`가 아래 2–4단계를 한 번에 합니다. 기존 `config.toml`은 `config.toml.bak-<시각>`으로 남겨 둡니다.
+
+1. 저장소를 받고 `tui` 폴더로 들어갑니다.
 
    ```sh
-   gh repo clone herdr-theme ~/herdr-theme
-   cd ~/herdr-theme
+   gh repo clone SteelCrab/herdr-theme ~/herdr-theme
+   cd ~/herdr-theme/tui
    ```
 
 2. 설정 파일과 상태 바 스크립트를 복사합니다. 기존 `config.toml`은 덮어씁니다.
@@ -30,7 +32,7 @@
 3. 플러그인을 연결합니다. 에이전트 보드, 개발 레이아웃, 사이드바 정보(변경 파일 수, 상태 시작 시각)를 담당합니다.
 
    ```sh
-   herdr plugin link ~/herdr-theme/plugin
+   herdr plugin link ~/herdr-theme/tui/plugin
    ```
 
 4. 설정을 검사하고 바로 적용합니다. herdr를 다시 시작할 필요는 없습니다.
