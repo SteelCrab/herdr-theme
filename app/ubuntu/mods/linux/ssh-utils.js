@@ -172,12 +172,26 @@ export function selectOrOpenMachine(machineName) {
   }
 }
 
+// `hc machine <subcmd> <target>` in a tab on this computer, for what needs a
+// person (a password, a new host key, installing herdr-core there). It runs
+// through sh so the tab stays open on the outcome: Herdr closes a terminal
+// whose program exits. hc may be missing from the app's PATH (~/.local/bin).
+export const MACHINE_SCRIPT = [
+  'HC=$(command -v hc || echo "$HOME/.local/bin/hc")',
+  '"$HC" machine "$@"',
+  "s=$?",
+  "echo",
+  'if [ "$s" -eq 0 ]; then echo "끝났습니다. 이 탭은 닫아도 됩니다."; else echo "실패했습니다 (종료 코드 $s). 위의 메시지를 확인하세요."; fi',
+  'printf "Enter를 누르면 탭을 닫습니다. "',
+  "read _",
+].join("\n");
+
 export function runInteractiveMachineCmd(subcmd, target) {
-  const activeSpace = spaces().find((s) => s.active);
+  const all = spaces();
   const label = `hc machine ${subcmd} ${target}`;
-  run("tab.new", {
-    space: activeSpace?.id,
-    name: label.slice(0, 28),
-    argv: ["hc", "machine", subcmd, target],
-  });
+  const argv = ["sh", "-c", MACHINE_SCRIPT, "sh", subcmd, target];
+  // On this computer: a tab in a space on another machine would run there.
+  const local = all.find((s) => !s.machine && s.active) ?? all.find((s) => !s.machine);
+  if (local) run("tab.new", { space: local.id, name: label.slice(0, 28), argv });
+  else run("space.new", { machine: "", name: label.slice(0, 28), argv });
 }
