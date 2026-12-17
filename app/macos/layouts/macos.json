@@ -1,0 +1,190 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "macOS",
+  "preview": "layouts/macos.svg",
+  "titlebar": "none",
+  "traffic_lights": [12, 8],
+  "theme": { "light": "macos-light", "dark": "macos-dark" },
+  "font": "Geist Mono",
+  "font_size": 13.5,
+  "ui_font": "Geist",
+  "terminal_padding": [8, 12],
+  "terminal_line_height": 1.08,
+  "background": {
+    "gradient": ["#1b3a78", "#8b4c9f"],
+    "angle": 160
+  },
+  "options": {
+    "wallpaper": {
+      "kind": "choice",
+      "label": "Desktop wallpaper",
+      "description": "The gradient behind the menu bar, windows and Dock.",
+      "default": "sequoia",
+      "choices": [
+        { "value": "sequoia", "label": "Sequoia Blue" },
+        { "value": "sonoma", "label": "Sonoma Hills" },
+        { "value": "bigsur", "label": "Big Sur Dusk" },
+        { "value": "graphite", "label": "Graphite" }
+      ],
+      "set": {
+        "sonoma": {
+          "root": { "background": { "gradient": ["#2f6f5e", "#d4955a"], "angle": 165 } }
+        },
+        "bigsur": {
+          "root": { "background": { "gradient": ["#243f75", "#c9587a"], "angle": 150 } }
+        },
+        "graphite": {
+          "root": { "background": "#2a2a2d" }
+        }
+      }
+    },
+    "dock_position": {
+      "kind": "choice",
+      "label": "Dock position",
+      "description": "Where the Dock sits on the desktop.",
+      "default": "bottom",
+      "choices": [
+        { "value": "bottom", "label": "Bottom" },
+        { "value": "left", "label": "Left" },
+        { "value": "hidden", "label": "Hidden" }
+      ],
+      "set": {
+        "left": {
+          "dock": { "hidden": true },
+          "dock-left": { "hidden": false }
+        },
+        "hidden": {
+          "dock": { "hidden": true }
+        }
+      }
+    },
+    "window_gaps": {
+      "kind": "choice",
+      "label": "Window spacing",
+      "description": "Space between split terminal windows and the screen edge.",
+      "default": "standard",
+      "choices": [
+        { "value": "compact", "label": "Compact (4px)" },
+        { "value": "standard", "label": "Standard (10px)" },
+        { "value": "spacious", "label": "Spacious (16px)" }
+      ],
+      "set": {
+        "compact": {
+          "work": { "padding": [4, 4], "gap": 4 },
+          "workspace-body": { "gap": 4 },
+          "main": { "content": { "pane": { "gap": 4 } } }
+        },
+        "spacious": {
+          "work": { "padding": [10, 16], "gap": 10 },
+          "workspace-body": { "gap": 14 },
+          "main": { "content": { "pane": { "gap": 16 } } }
+        }
+      }
+    }
+  },
+  "resizable": false,
+  "children": [
+    {
+      "id": "menubar",
+      "type": "block",
+      "size": { "px": 28 },
+      "window_drag": true,
+      "content": { "mod": "macos", "props": { "role": "menubar" } }
+    },
+    {
+      "id": "desktop",
+      "type": "row",
+      "resizable": false,
+      "children": [
+        {
+          "id": "dock-left",
+          "type": "block",
+          "hidden": true,
+          "size": { "px": 78 },
+          "content": { "mod": "macos", "props": { "role": "dock", "edge": "left" } }
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "resizable": false,
+          "padding": [6, 10],
+          "gap": 6,
+          "children": [
+            {
+              "id": "tabs",
+              "type": "block",
+              "size": { "px": 34 },
+              "content": { "mod": "macos", "props": { "role": "tabbar" } }
+            },
+            {
+              "id": "workspace-body",
+              "type": "row",
+              "gap": 10,
+              "children": [
+                {
+                  "id": "main",
+                  "type": "block",
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "gap": 10,
+                      "radius": 11,
+                      "background": "background",
+                      "border": { "width": 1, "color": "border" },
+                      "focus": { "width": 1, "color": "input" },
+                      "veil": 0.16,
+                      "lone": true,
+                      "header": {
+                        "content": { "mod": "macos", "props": { "role": "titlebar" } },
+                        "height": 30,
+                        "position": "top",
+                        "reveal": "always"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "panel",
+                  "type": "column",
+                  "hidden": true,
+                  "size": { "px": 340 },
+                  "min": 260,
+                  "max": 820,
+                  "radius": 11,
+                  "background": "surface",
+                  "border": { "width": 1, "color": "border" },
+                  "children": [
+                    {
+                      "id": "panel-body",
+                      "type": "stack",
+                      "active": "files",
+                      "children": [
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": { "mod": "files", "props": { "bare": true } }
+                        },
+                        {
+                          "id": "changes",
+                          "type": "block",
+                          "content": { "mod": "changes", "props": { "bare": true } }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dock",
+      "type": "block",
+      "size": { "px": 76 },
+      "content": { "mod": "macos", "props": { "role": "dock", "edge": "bottom" } }
+    }
+  ]
+}
