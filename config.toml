@@ -1,0 +1,136 @@
+onboarding = false
+
+# ═════════════════════════════════════════════════════════════
+#  Lavender Dusk — herdr 테마 + UI 레이아웃
+#  · 색상: Ghostty 기본 배경(#282c34)에 맞춘 라벤더 팔레트
+#  · 레이아웃: 카드형 패널 + 상단 탭/상태 바 + 에이전트 중심 사이드바
+# ═════════════════════════════════════════════════════════════
+
+# ─── 색상 ────────────────────────────────────────────────────
+[theme]
+name = "one-dark"            # 터미널 배경과 같은 계열의 기본 테마
+
+[theme.custom]
+# 배경 계열
+panel_bg      = "reset"      # 패널은 터미널 배경을 그대로 사용
+sidebar_bg    = "#21252b"    # 사이드바는 한 단계 어둡게
+active_row_bg = "#323848"    # 활성 Space / 포커스된 Agent 줄
+selection_bg  = "#3d4558"    # Navigate 모드 커서 줄
+surface_dim   = "#1d2026"
+surface0      = "#2f3542"
+surface1      = "#3d4558"
+overlay0      = "#646d80"
+overlay1      = "#8a93a6"
+
+# 글자 계열
+text     = "#e6e9f2"
+subtext0 = "#aeb6c6"
+
+# 강조 색
+accent = "#c8a8f0"           # 라벤더
+mauve  = "#c8a8f0"
+blue   = "#8ab8f8"
+teal   = "#7ed8cc"
+green  = "#9fdfb0"
+yellow = "#f2d38c"
+peach  = "#f7b386"
+red    = "#f48ba0"
+
+# ─── 레이아웃 ────────────────────────────────────────────────
+[ui]
+# 사이드바: 작업 요약이 잘리지 않도록 조금 넓게
+sidebar_width     = 32
+sidebar_min_width = 24
+sidebar_max_width = 42
+
+# 패널: 한 개일 때도 테두리를 그려서 모든 패널을 카드처럼 보이게 함
+pane_borders      = "always"
+pane_outer_borders = true
+pane_gaps         = true
+show_agent_labels_on_pane_borders = true   # 패널 테두리에 에이전트 이름 표시
+
+# 탭 바를 위에 두고, 오른쪽을 상태 표시 영역으로 사용
+tab_bar_position = "top"
+tab_bar_right = [
+  { type = "zoom" },
+  { type = "command", command = "\"$HOME/.config/herdr/scripts/agents-status.sh\"", interval_seconds = 3, timeout_seconds = 2 },
+  { type = "datetime", format = "%m/%d (%a) %H:%M" },
+]
+tab_bar_right_separator = "  │  "
+
+# Ghostty 창 제목
+window_title = "{workspace} · {tab} — herdr"
+
+# 에이전트: 입력이 필요한 것을 위로 올리는 우선순위 정렬
+agent_panel_sort  = "priority"
+status_indicators = "symbols"
+
+# ─── 사이드바: Agent 패널 ────────────────────────────────────
+[ui.sidebar.agents]
+row_gap = 1
+rows = [
+  ["state_icon", "machine",
+    { token = "workspace", fg = "#e6e9f2", bold = true },
+    { token = "tab", fg = "#8ab8f8" }],
+  [{ token = "agent", fg = "#c8a8f0" },
+   { token = "state_text", fg = "#8a93a6", rules = [
+      { equals = "blocked", fg = "#f48ba0", bold = true },
+      { equals = "working", fg = "#f2d38c" },
+      { equals = "done",    fg = "#9fdfb0" },
+   ] }],
+]
+
+# Claude Code: 터미널 제목(현재 작업 요약)을 가운데 줄에 표시
+[ui.sidebar.agents.rows_by_agent]
+claude = [
+  ["state_icon",
+    { token = "workspace", fg = "#e6e9f2", bold = true },
+    { token = "state_text", fg = "#8a93a6", rules = [
+      { equals = "blocked", fg = "#f48ba0", bold = true },
+      { equals = "working", fg = "#f2d38c" },
+      { equals = "done",    fg = "#9fdfb0" },
+    ] }],
+  [{ token = "terminal_title_stripped", fg = "#aeb6c6" }],
+]
+
+# ─── 사이드바: Space 패널 ────────────────────────────────────
+[ui.sidebar.spaces]
+row_gap = 0
+rows = [
+  ["state_icon", { token = "workspace", bold = true }],
+  [{ token = "branch", fg = "#7ed8cc" }, "git_status"],
+]
+
+# ─── 알림 ────────────────────────────────────────────────────
+# 백그라운드 에이전트가 끝나거나 입력이 필요하면 화면 오른쪽 아래에 알림
+# (상단 탭 바의 상태 표시와 겹치지 않게 아래에 둠)
+[ui.toast]
+delivery = "herdr"
+delay_seconds = 1
+
+[ui.toast.herdr]
+position = "bottom-right"
+
+[ui.toast.clipboard]
+position = "bottom-center"
+
+# ─── 팝업 단축키 ─────────────────────────────────────────────
+# 레이아웃을 바꾸지 않고 화면 위에 잠깐 띄우는 창
+[[keys.command]]
+key = "prefix+t"
+type = "popup"
+command = "exec \"${SHELL:-sh}\""
+description = "임시 터미널 팝업"
+width = "80%"
+height = "75%"
+
+[[keys.command]]
+key = "prefix+m"
+type = "popup"
+command = "/opt/homebrew/bin/btop"
+description = "시스템 모니터 (btop)"
+width = "90%"
+height = "85%"
+
+[experimental]
+kitty_graphics = true
