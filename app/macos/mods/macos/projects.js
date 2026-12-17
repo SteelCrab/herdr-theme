@@ -77,6 +77,23 @@ function workFolder(space) {
   return lead?.cwd || space.folder || home() || "";
 }
 
+// A space's checkout, found the way Herdr's own space menu finds it: "main"
+// (a repository's own), "linked" (a worktree) or null (no git). It runs where
+// the space runs, so a remote space asks its machine.
+export async function checkout(space) {
+  const opts = { cwd: workFolder(space), on: space.machine, timeout: 3000 };
+  try {
+    const [top, common] = await Promise.all([
+      exec("git", ["rev-parse", "--show-toplevel"], opts),
+      exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], opts),
+    ]);
+    if (top.code !== 0 || common.code !== 0) return null;
+    return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
+  } catch {
+    return null;
+  }
+}
+
 async function detect(dir) {
   let root = dir;
   try {

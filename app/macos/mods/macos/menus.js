@@ -1,4 +1,4 @@
-import { focused, openOverlay, panes, run, spaces, window as appWindow } from "herdr";
+import { focused, openOverlay, panes, run, settings, spaces, window as appWindow } from "herdr";
 import {
   activeSidePanel,
   dockShown,
@@ -11,6 +11,27 @@ import {
 import { PICKER_H, PICKER_W } from "./iconpicker.js";
 
 export const SEP = "sep";
+const MENU_W = 260;
+
+// Where a w×h popup opens next to an element: under it, or beside the Dock
+// it sits in (above a bottom Dock, to the right of a left Dock). `at` is in
+// window pixels, but an overlay's width and height grow with the UI zoom.
+export function popupAt(bounds, w, h, edge) {
+  if (!bounds) return "pointer";
+  const z = settings()?.zoom || 1;
+  if (edge === "bottom") return { x: Math.max(4, bounds.x + bounds.width / 2 - (w * z) / 2), y: Math.max(4, bounds.y - h * z - 8) };
+  if (edge === "left") return { x: bounds.x + bounds.width + 8, y: bounds.y };
+  return { x: bounds.x, y: bounds.y + bounds.height + 6 };
+}
+
+function openWorktree(space, action) {
+  openOverlay({
+    mod: "worktree",
+    kind: "dialog",
+    ...(action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }),
+    props: { space, action },
+  });
+}
 
 // Overlay sizes shared by the menu bar, Dock and menus.
 export const OPEN = {
@@ -22,10 +43,11 @@ export const OPEN = {
   notifications: () =>
     openRole("notifications", { kind: "popup", width: 360, height: 0.86, at: { x: 100000, y: 30 } }),
   newMenu: () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
-  // The space icon picker: under the pressed element, else in the middle.
-  spaceIcon: (space, e) => {
+  // The space icon picker: next to the pressed element (see popupAt), else
+  // in the middle.
+  spaceIcon: (space, e, edge) => {
     const b = e?.bounds;
-    const place = b ? { kind: "popup", at: { x: b.x, y: b.y + b.height + 6 } } : { kind: "dialog" };
+    const place = b ? { kind: "popup", at: popupAt(b, PICKER_W, PICKER_H, edge) } : { kind: "dialog" };
     return openRole("spaceicon", { ...place, width: PICKER_W, height: PICKER_H, props: { space } });
   },
 };
@@ -34,7 +56,9 @@ const act = (label, action, args, extra = {}) => ({ label, action, args, ...extr
 const fn = (label, go, extra = {}) => ({ label, run: go, ...extra });
 
 // Every menu's items: { label, action?, args?, run?, hint?, checked?, disabled? } or SEP.
-export function menuItems(menu) {
+// `ctx` is the menu overlay's props: the Dock's space menu reads `space`,
+// `bounds` and `edge` from it.
+export function menuItems(menu, ctx = {}) {
   const space = spaces().find((s) => s.active);
   const pane = focused()?.pane ?? null;
   const zoomed = Boolean(panes().find((p) => p.pane === pane)?.zoomed);
@@ -112,6 +136,25 @@ export function menuItems(menu) {
         ...list.map((s) => act(s.name, "space.select", { id: s.id }, { checked: s.active, key: "" })),
       ];
     }
+    // A Dock space's right-click menu, like a macOS Dock icon's.
+    case "dockspace": {
+      const s = spaces().find((x) => x.id === ctx.space);
+      if (!s) return [];
+      const at = ctx.bounds ? { bounds: ctx.bounds } : null;
+      return [
+        fn("아이콘 변경…", () => OPEN.spaceIcon(s.id, at, ctx.edge)),
+        SEP,
+        act("열기", "space.select", { id: s.id }, { checked: s.active, key: "" }),
+        act("새 탭", "tab.new", { space: s.id }, { key: "" }),
+        act("이름 변경…", "space.rename", { id: s.id }, { key: "" }),
+        ...(ctx.git
+          ? [SEP, fn("새 워크트리…", () => openWorktree(s.id, "new")), fn("워크트리 열기…", () => openWorktree(s.id, "open"))]
+          : []),
+        ...(ctx.git === "linked" ? [fn("워크트리 제거…", () => openWorktree(s.id, "remove"))] : []),
+        SEP,
+        act("스페이스 닫기", "space.close", { id: s.id }, { key: "" }),
+      ];
+    }
     case "help":
       return [
         act("Herdr 도움말", "app.help"),
@@ -126,8 +169,8 @@ export function menuItems(menu) {
 export const ROW_H = 24;
 export const SEP_H = 11;
 
-export function menuHeight(menu) {
-  const items = menuItems(menu);
+export function menuHeight(menu, ctx = {}) {
+  const items = menuItems(menu, ctx);
   const seps = items.filter((i) => i === SEP).length;
   return 12 + (items.length - seps) * ROW_H + seps * SEP_H;
 }
@@ -144,9 +187,12 @@ export function activate(item) {
   else run(item.action);
 }
 
-// Opens a dropdown under the pressed menu-bar item.
-export function openMenu(menu, e) {
+// Opens a dropdown under the pressed menu-bar item, or, with a Dock `edge`,
+// beside the pressed Dock icon. `extra` goes to the menu's props.
+export function openMenu(menu, e, extra = {}, edge) {
+  const ctx = { menu, ...extra };
+  const h = menuHeight(menu, ctx);
   const b = e?.bounds;
-  const at = b ? { x: b.x, y: b.y + b.height + 1 } : "pointer";
-  openRole("menu", { kind: "popup", width: 260, height: menuHeight(menu), at, props: { menu } });
+  const at = !b ? "pointer" : edge ? popupAt(b, MENU_W, h, edge) : { x: b.x, y: b.y + b.height + 1 };
+  openRole("menu", { kind: "popup", width: MENU_W, height: h, at, props: ctx });
 }

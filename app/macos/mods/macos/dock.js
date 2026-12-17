@@ -11,8 +11,8 @@ import {
   statusWord,
   toggleSidePanel,
 } from "./helpers.js";
-import { OPEN } from "./menus.js";
-import { spaceIcon } from "./projects.js";
+import { OPEN, openMenu } from "./menus.js";
+import { checkout, spaceIcon } from "./projects.js";
 
 const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BASE = 44;
@@ -156,9 +156,9 @@ export default class Dock {
         })
         .on_click(onClick)
         .when(Boolean(opts.menu), (el) =>
-          el.on_mouse_down("right", (_e, cx) => {
+          el.on_mouse_down("right", (e, cx) => {
             cx.stop_propagation();
-            opts.menu();
+            opts.menu(e, cx);
           }),
         );
       return vertical ? wrap.child(dot).child(face) : wrap.child(face).child(dot);
@@ -181,7 +181,7 @@ export default class Dock {
 
     const spaceItem = (s) => {
       const meta = spaceTile(s);
-      const tip = `${s.name}${s.machine ? ` @${s.machine}` : ""}${s.branch ? ` · ${s.branch}` : ""} — 탭 ${s.tabs?.length ?? 0}개${s.status ? ` · ${statusWord(s.status)}` : ""}`;
+      const tip = `${s.name}${s.machine ? ` @${s.machine}` : ""}${s.branch ? ` · ${s.branch}` : ""} — 탭 ${s.tabs?.length ?? 0}개${s.status ? ` · ${statusWord(s.status)}` : ""} (우클릭: 아이콘 변경·메뉴)`;
       const blockedHere = agents().filter((a) => a.space === s.id && a.status === "blocked").length;
       return icon(
         `space:${s.id}`,
@@ -205,8 +205,16 @@ export default class Dock {
           activeDot: s.active,
           status: s.status,
           count: blockedHere,
-          menu: () =>
-            openOverlay({ mod: "menu", kind: "popup", width: 210, props: { tab: "space", target: { id: s.id } } }),
+          // macOS-style Dock menu, with 아이콘 변경… first. Its height must be
+          // known to sit above the Dock, so the git check runs before it opens.
+          menu: (e, cx) => {
+            const edge = vertical ? "left" : "bottom";
+            const bounds = e?.bounds ?? null;
+            cx.spawn(async () => {
+              const git = await checkout(s);
+              openMenu("dockspace", { bounds }, { space: s.id, bounds, edge, git }, edge);
+            });
+          },
         },
       );
     };

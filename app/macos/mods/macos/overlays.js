@@ -133,7 +133,7 @@ export class MenuOverlay {
     const t = theme();
     const g = glass();
     const menu = props()?.menu;
-    const items = menuItems(menu);
+    const items = menuItems(menu, props() ?? {});
 
     return v_flex()
       .id(`mac-menu-${menu}`)
