@@ -3,8 +3,10 @@ import { h_flex } from "gpui-base";
 import { openOverlay, panes, props, run, theme } from "herdr";
 import { ICON, LIGHTS, glass, programGraphic, shortPath, userName } from "./helpers.js";
 
-// Each pane is a macOS window: traffic lights on the left (close the pane,
-// minimize the tab, zoom the pane), the title centered, status on the right.
+// Each pane is a macOS Tahoe window: traffic lights on the left (close the
+// pane, minimize the tab, zoom the pane), the title centered, status on the
+// right. The title bar shares the window's background with no divider, so
+// focus shows in the lights and the title's color.
 export default class TitleBar {
   init() {
     this.hovered = false;
@@ -37,10 +39,10 @@ export default class TitleBar {
   tool(t, id, icon, tip, onClick) {
     return div()
       .id(id)
-      .w(22)
+      .w(24)
       .h(20)
       .flex_none()
-      .rounded(5)
+      .rounded_full()
       .flex()
       .items_center()
       .justify_center()
@@ -86,11 +88,9 @@ export default class TitleBar {
     return h_flex()
       .id(`mac-tb-${paneId}`)
       .size_full()
-      .px(10)
+      .px(12)
       .items_center()
-      .bg(focused ? t.chrome : t.surface)
-      .border_b_1()
-      .border_color(t.border)
+      .bg(t.background)
       .text_size(12.5)
       .on_hover((h, cx) => {
         this.hovered = h;
@@ -173,8 +173,8 @@ export default class TitleBar {
                 .id(`mac-unzoom-${paneId}`)
                 .flex_none()
                 .h(17)
-                .px(6)
-                .rounded(4)
+                .px(7)
+                .rounded_full()
                 .bg(t.selected)
                 .text_size(10.5)
                 .font_medium()
@@ -225,8 +225,8 @@ export default class TitleBar {
               div()
                 .flex_none()
                 .h(17)
-                .px(6)
-                .rounded(4)
+                .px(7)
+                .rounded_full()
                 .bg(t.blocked)
                 .text_size(10.5)
                 .font_semibold()

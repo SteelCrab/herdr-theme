@@ -5,6 +5,7 @@ import {
   ICON,
   activeSidePanel,
   glass,
+  glassLight,
   keyHint,
   leadPane,
   programGraphic,
@@ -15,23 +16,26 @@ import {
   toggleSidePanel,
 } from "./helpers.js";
 import { OPEN } from "./menus.js";
+import { spaceIcon } from "./projects.js";
 
-// A Safari-style tab strip floating over the wallpaper: the space on the left,
-// equal-width tabs in the middle, actions on the right.
+// The strip's height in the layout (`tabs` block): a Liquid Glass capsule.
+const BAR_H = 38;
+
+// A Safari-style tab strip floating over the desktop as a Liquid Glass
+// capsule: the space on the left, capsule tabs in the middle, actions on the right.
 export default class TabBar {
   init() {
     this.wheelAt = 0;
     this.hoverTab = null;
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const g = glass();
     const all = spaces();
     const space = all.find((s) => s.active) ?? all[0];
     if (!space) return div();
-    const spaceIndex = all.indexOf(space);
-    const meta = spaceTile(space, spaceIndex);
+    const meta = spaceTile(space);
     const allPanes = panes();
     const shown = space.tabs.filter((c) => !c.settled);
     const settled = space.tabs.filter((c) => c.settled);
@@ -42,10 +46,10 @@ export default class TabBar {
     const tool = (id, icon, tip, onClick, on = false) =>
       div()
         .id(id)
-        .w(28)
-        .h(24)
+        .w(30)
+        .h(26)
         .flex_none()
-        .rounded(6)
+        .rounded_full()
         .flex()
         .items_center()
         .justify_center()
@@ -68,16 +72,16 @@ export default class TabBar {
         .flex_1()
         .min_w(90)
         .max_w(260)
-        .h(26)
-        .px(6)
+        .h(28)
+        .px(7)
         .gap(6)
         .items_center()
-        .rounded(7)
+        .rounded_full()
         .cursor_pointer()
         .text_size(12.5)
-        .bg(c.active ? t.background : "#00000000")
+        .bg(c.active ? g.pill : "#00000000")
         .border_1()
-        .border_color(c.active ? t.border : "#00000000")
+        .border_color(c.active ? g.pillRing : "#00000000")
         .when(c.active, (el) => el.shadow_sm())
         .when(!c.active, (el) => el.hover((s) => s.bg(g.hover)))
         .on_hover((h, cx) => {
@@ -109,7 +113,7 @@ export default class TabBar {
             .w(16)
             .h(16)
             .flex_none()
-            .rounded(4)
+            .rounded_full()
             .flex()
             .items_center()
             .justify_center()
@@ -128,13 +132,13 @@ export default class TabBar {
             .gap(6)
             .items_center()
             .justify_center()
-            .child(programGraphic(lead?.program, 13, c.active ? t.foreground : t.muted))
+            .child(programGraphic(lead?.program, 13, c.active ? g.text : g.muted))
             .child(
               div()
                 .min_w(0)
                 .truncate()
                 .when(c.active, (d) => d.font_medium())
-                .text_color(c.active ? t.foreground : g.muted)
+                .text_color(c.active ? g.text : g.muted)
                 .child(title),
             )
             .when(Boolean(where) && where !== title && c.active, (el) =>
@@ -162,14 +166,17 @@ export default class TabBar {
 
     return h_flex()
       .id("mac-tabbar")
+      .relative()
       .size_full()
-      .px(5)
+      .px(6)
       .gap(6)
       .items_center()
-      .rounded(10)
+      .rounded(BAR_H / 2)
       .bg(g.strip)
       .border_1()
       .border_color(g.stripRing)
+      .shadow_md()
+      .children(glassLight(g, BAR_H / 2, BAR_H))
       .on_scroll_wheel((e) => {
         const now = Date.now();
         if (now - this.wheelAt < 100) return;
@@ -185,12 +192,12 @@ export default class TabBar {
         h_flex()
           .id("mac-space-chip")
           .flex_none()
-          .h(24)
+          .h(26)
           .pl(4)
-          .pr(8)
+          .pr(10)
           .gap(6)
           .items_center()
-          .rounded(6)
+          .rounded_full()
           .cursor_pointer()
           .tooltip("Mission Control (우클릭: 스페이스 메뉴)")
           .hover((s) => s.bg(g.hover))
@@ -206,17 +213,21 @@ export default class TabBar {
           })
           .child(
             div()
+              .id("mac-space-icon")
               .w(18)
               .h(18)
-              .rounded(5)
+              .rounded(6)
               .bg(meta.to)
               .flex()
               .items_center()
               .justify_center()
-              .text_size(10.5)
-              .font_bold()
-              .text_color("#ffffff")
-              .child(meta.mark),
+              .tooltip("아이콘과 색상 바꾸기")
+              .hover((s) => s.opacity(0.8))
+              .on_mouse_down("left", (e, cx) => {
+                cx.stop_propagation();
+                OPEN.spaceIcon(space.id, e);
+              })
+              .child(svg(spaceIcon(space, cx, this)).size(11).text_color("#ffffff")),
           )
           .child(div().max_w(150).truncate().text_size(12.5).font_semibold().text_color(g.text).child(space.name))
           .when(Boolean(space.machine), (el) =>
@@ -250,10 +261,10 @@ export default class TabBar {
             .id("mac-settled")
             .flex_none()
             .h(22)
-            .px(8)
+            .px(9)
             .gap(4)
             .items_center()
-            .rounded(6)
+            .rounded_full()
             .cursor_pointer()
             .tooltip("최소화한 탭 되살리기")
             .text_size(11.5)
