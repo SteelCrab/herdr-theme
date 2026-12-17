@@ -14,6 +14,16 @@ import { REMOTE_H, REMOTE_W } from "./remote.js";
 export const SEP = "sep";
 const MENU_W = 260;
 
+// The menu-bar menus, left to right. Each opens a dropdown (overlay role "menu").
+export const MENU_BAR = [
+  { id: "app", label: "Herdr", bold: true },
+  { id: "shell", label: "셸" },
+  { id: "edit", label: "편집" },
+  { id: "view", label: "보기" },
+  { id: "window", label: "윈도우" },
+  { id: "help", label: "도움말" },
+];
+
 // Where a w×h popup opens next to an element: under it, or beside the Dock
 // it sits in (above a bottom Dock, to the right of a left Dock). `at` is in
 // window pixels, but an overlay's width and height grow with the UI zoom.
@@ -41,9 +51,9 @@ export const OPEN = {
   mission: () => openRole("mission", { kind: "dialog", width: 0.92, height: 0.88 }),
   remote: () => openRole("remote", { kind: "dialog", width: REMOTE_W, height: REMOTE_H }),
   launchpad: () => openRole("launchpad", { kind: "dialog", width: 0.82, height: 0.78 }),
-  control: () => openRole("control", { kind: "popup", width: 330, height: 384, at: { x: 100000, y: 30 } }),
+  control: () => openRole("control", { kind: "popup", width: 330, height: 384, at: { x: 100000, y: 38 } }),
   notifications: () =>
-    openRole("notifications", { kind: "popup", width: 360, height: 0.86, at: { x: 100000, y: 30 } }),
+    openRole("notifications", { kind: "popup", width: 360, height: 0.86, at: { x: 100000, y: 38 } }),
   newMenu: () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
   // The space icon picker: next to the pressed element (see popupAt), else
   // in the middle.
@@ -159,6 +169,13 @@ export function menuItems(menu, ctx = {}) {
         act("스페이스 닫기", "space.close", { id: s.id }, { key: "" }),
       ];
     }
+    // A narrow menu bar folds its last menus into ⋯; each opens in its place.
+    case "more":
+      return (ctx.folded ?? []).map((id) => ({
+        label: MENU_BAR.find((m) => m.id === id)?.label ?? id,
+        key: "",
+        run: () => openMenu(id, { bounds: ctx.bounds }),
+      }));
     case "help":
       return [
         act("Herdr 도움말", "app.help"),

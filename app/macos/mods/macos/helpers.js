@@ -5,6 +5,7 @@ import {
   home,
   keys,
   layout,
+  layoutOptions,
   openOverlay,
   readTextFile,
   run,
@@ -54,6 +55,22 @@ export function isDark() {
 // to keep text readable over any wallpaper. Menus (`menu`) and large panels
 // (`sheet`) sit over terminal text, which is not blurred, so they are opaque:
 // any alpha there lets the terminal's text show through.
+// The menu bar and the tab strip sit straight on the wallpaper (macOS
+// Tahoe): no fill, white words. Every wallpaper gradient is dark at the top,
+// in both appearances. The Liquid Glass wallpaper shows the real desktop, so
+// anything may be behind the bars: there they keep their glass.
+export function clearBars() {
+  return (layoutOptions()?.wallpaper ?? "tahoe") !== "glass";
+}
+export const CLEAR = {
+  text: "#ffffff",
+  muted: "#ffffffd1",
+  dim: "#ffffffa6",
+  hover: "#ffffff2e",
+  press: "#ffffff40",
+  sep: "#ffffff47",
+};
+
 export function glass(dark = isDark()) {
   return dark
     ? {
@@ -68,6 +85,9 @@ export function glass(dark = isDark()) {
         stripRing: "#ffffff2e",
         pill: "#ffffff26",
         pillRing: "#ffffff3d",
+        // A pill straight on the wallpaper (the active tab of the clear strip).
+        raised: "#3a3a3ee6",
+        raisedRing: "#ffffff3d",
         sheen: "#ffffff12",
         edge: "#ffffff66",
         menu: "#252528",
@@ -92,6 +112,8 @@ export function glass(dark = isDark()) {
         stripRing: "#ffffffcc",
         pill: "#ffffffeb",
         pillRing: "#ffffff",
+        raised: "#ffffffeb",
+        raisedRing: "#ffffff",
         sheen: "#ffffff38",
         edge: "#ffffff",
         menu: "#f7f7f9",

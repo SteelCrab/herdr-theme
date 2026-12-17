@@ -7,6 +7,7 @@
     { "title": "Mission Control", "command": "macos.mission", "group": "macOS", "words": "mac spaces windows overview" },
     { "title": "Control Center", "command": "macos.control", "group": "macOS", "words": "mac dark mode zoom panels" },
     { "title": "Notification Center", "command": "macos.notifications", "group": "macOS", "words": "mac agents calendar" },
+    { "title": "Agent List", "command": "macos.island", "group": "macOS", "words": "mac agents island working list 에이전트 작업 목록 섬" },
     { "title": "About This Computer", "command": "macos.about", "group": "macOS", "words": "mac system info neofetch" },
     { "title": "New Remote Connection", "command": "macos.remote", "group": "macOS", "words": "mac ssh machine remote server connect 원격 연결 머신 서버" },
     { "title": "Space Icon & Color", "command": "macos.space_icon", "group": "macOS", "words": "mac space icon color change 스페이스 아이콘 색상 색" }
