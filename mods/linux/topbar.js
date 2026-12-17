@@ -4,6 +4,7 @@ import {
   spaces,
   agents,
   run,
+  theme,
   checking,
   exec,
   readTextFile,
@@ -12,9 +13,17 @@ import {
   settings,
   window as appWindow,
 } from "herdr";
-import { SHELL, own, activeSidePanel, toggleSidePanel } from "./helpers.js";
+import {
+  shellPalette,
+  isLightTheme,
+  toggleLightDarkTheme,
+  own,
+  activeSidePanel,
+  toggleSidePanel,
+  isSidebarExpanded,
+  toggleSidebarExpand,
+} from "./helpers.js";
 
-// Shared live system telemetry snapshot for overlays (no top-level host calls)
 export const linuxTelemetry = {
   cpu: null,
   memUsed: null,
@@ -59,7 +68,7 @@ function parseMemInfo(text) {
   };
 }
 
-function winBtn(id, icon, cmd, isClose = false) {
+function winBtn(S, id, icon, cmd, isClose = false) {
   return own(div())
     .id(id)
     .flex_none()
@@ -70,9 +79,9 @@ function winBtn(id, icon, cmd, isClose = false) {
     .items_center()
     .justify_center()
     .cursor_pointer()
-    .bg(isClose ? SHELL.orange : SHELL.pill)
-    .text_color(isClose ? "#ffffff" : SHELL.muted)
-    .hover((s) => s.bg(isClose ? "#ff6633" : SHELL.pillHover).text_color("#ffffff"))
+    .bg(isClose ? S.orange : S.pill)
+    .text_color(isClose ? "#ffffff" : S.muted)
+    .hover((s) => s.bg(isClose ? "#ff6633" : S.pillHover).text_color(isClose ? "#ffffff" : S.text))
     .on_click(() => run(cmd))
     .child(svg(`mods/linux/icons/${icon}.svg`).size(12));
 }
@@ -273,6 +282,10 @@ export default class TopBar {
   }
 
   render() {
+    const t = theme();
+    const S = shellPalette(t);
+    const light = isLightTheme(t);
+    const sbExpanded = isSidebarExpanded();
     const allSpaces = spaces();
     const activeSpace = allSpaces.find((s) => s.active) ?? allSpaces[0];
     const allAgents = agents();
@@ -297,6 +310,35 @@ export default class TopBar {
           ? `${linuxTelemetry.memUsed}G`
           : "GNOME";
 
+    const drawerChip = (id, icon, tip, which, onRightClick = null) => {
+      const active = sidePanel === which;
+      const el = div()
+        .id(id)
+        .w(24)
+        .h(20)
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .tooltip(tip)
+        .bg(active ? S.accent : "#00000000")
+        .text_color(active ? "#ffffff" : S.muted)
+        .hover((s) =>
+          s
+            .bg(active ? S.accent : S.pillHover)
+            .text_color(active ? "#ffffff" : S.text),
+        )
+        .on_click(() => toggleSidePanel(which))
+        .child(svg(`mods/linux/icons/${icon}.svg`).size(13));
+      return onRightClick
+        ? el.on_mouse_down("right", (_e, cx) => {
+            cx.stop_propagation();
+            onRightClick();
+          })
+        : el;
+    };
+
     return h_flex()
       .id("gnome-topbar")
       .size_full()
@@ -304,18 +346,39 @@ export default class TopBar {
       .gap(8)
       .items_center()
       .justify_between()
-      .bg(SHELL.bar)
+      .bg(S.bar)
       .border_b_1()
-      .border_color(SHELL.border)
+      .border_color(S.border)
       .text_size(12.5)
       .when(w.platform === "macos" && w.titlebar === "none" && !w.fullscreen, (el) => el.pl(76))
       .child(
-        // LEFT: GNOME 46+ Dynamic Workspace Pill + Active Space App Menu
+        // LEFT: Sidebar Expand Toggle + GNOME Dynamic Workspace Pill + Active Space App Menu
         h_flex()
           .flex_1()
           .items_center()
           .gap(6)
           .min_w(0)
+          .child(
+            own(div())
+              .id("gn-sidebar-expand")
+              .w(26)
+              .h(24)
+              .rounded_full()
+              .bg(sbExpanded ? S.accent : S.pill)
+              .cursor_pointer()
+              .tooltip(sbExpanded ? "사이드바 축소 (아이콘 독)" : "사이드바 확대 (스페이스·에이전트 상세)")
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_color(sbExpanded ? "#ffffff" : S.muted)
+              .hover((s) =>
+                s
+                  .bg(sbExpanded ? S.accent : S.pillHover)
+                  .text_color(sbExpanded ? "#ffffff" : S.text),
+              )
+              .on_click(() => toggleSidebarExpand())
+              .child(svg("mods/linux/icons/sidebar.svg").size(13.5)),
+          )
           .child(
             own(h_flex())
               .id("gn-activities")
@@ -324,10 +387,10 @@ export default class TopBar {
               .gap(5)
               .items_center()
               .rounded_full()
-              .bg(SHELL.pill)
+              .bg(S.pill)
               .cursor_pointer()
               .tooltip("Activities & Workspaces (휠로 스페이스 전환)")
-              .hover((s) => s.bg(SHELL.pillHover))
+              .hover((s) => s.bg(S.pillHover))
               .on_scroll_wheel((e) => {
                 const now = Date.now();
                 if (now - this.wheelAt < 120) return;
@@ -354,12 +417,12 @@ export default class TopBar {
                     .rounded_full()
                     .bg(
                       s.active
-                        ? SHELL.orange
+                        ? S.accent
                         : s.status === "blocked"
-                          ? SHELL.red
+                          ? S.red
                           : s.status === "done"
-                            ? SHELL.green
-                            : "#6e6475",
+                            ? S.green
+                            : S.dim,
                     ),
                 ),
               ),
@@ -376,7 +439,7 @@ export default class TopBar {
                 .rounded_full()
                 .cursor_pointer()
                 .tooltip("스페이스·탭 빠른 전환 (우클릭: 스페이스 메뉴)")
-                .hover((s) => s.bg(SHELL.pill))
+                .hover((s) => s.bg(S.pill))
                 .on_click(() =>
                   openOverlay({ mod: "picker", kind: "popup", width: 620, height: 0.78 }),
                 )
@@ -392,10 +455,10 @@ export default class TopBar {
                 .child(image("mods/linux/icons/ubuntu.svg").w(15).h(15).flex_none())
                 .child(
                   div()
-                    .max_w(160)
+                    .max_w(150)
                     .truncate()
                     .font_semibold()
-                    .text_color(SHELL.text)
+                    .text_color(S.text)
                     .child(activeSpace.name),
                 )
                 .when(Boolean(activeSpace.machine), (b) =>
@@ -404,9 +467,9 @@ export default class TopBar {
                       .px(5)
                       .h(16)
                       .rounded(4)
-                      .bg("#3584e433")
+                      .bg("#3584e426")
                       .text_size(10.5)
-                      .text_color("#78aeed")
+                      .text_color("#3584e4")
                       .flex()
                       .items_center()
                       .child(`@${activeSpace.machine}`),
@@ -420,11 +483,11 @@ export default class TopBar {
                       .gap(4)
                       .items_center()
                       .rounded_full()
-                      .bg("#77216f55")
+                      .bg(S.pill)
                       .text_size(11)
-                      .text_color("#e5b8e0")
-                      .child(svg("mods/linux/icons/git.svg").size(11))
-                      .child(div().max_w(110).truncate().child(activeSpace.branch)),
+                      .text_color(S.muted)
+                      .child(svg("mods/linux/icons/git.svg").size(11).text_color(S.accent))
+                      .child(div().max_w(100).truncate().child(activeSpace.branch)),
                   ),
                 ),
             ),
@@ -441,7 +504,7 @@ export default class TopBar {
           .rounded_full()
           .cursor_pointer()
           .tooltip("캘린더 및 에이전트 알림 센터")
-          .hover((s) => s.bg(SHELL.pillHover))
+          .hover((s) => s.bg(S.pillHover))
           .on_click(() =>
             openOverlay({
               mod: "linux",
@@ -452,7 +515,7 @@ export default class TopBar {
               props: { role: "calendar" },
             }),
           )
-          .child(div().font_semibold().text_color(SHELL.text).child(this.clock))
+          .child(div().font_semibold().text_color(S.text).child(this.clock))
           .when(blocked > 0, (el) =>
             el.child(
               h_flex()
@@ -461,11 +524,11 @@ export default class TopBar {
                 .gap(4)
                 .items_center()
                 .rounded_full()
-                .bg("#f6615133")
+                .bg("#f661512b")
                 .text_size(10.5)
                 .font_semibold()
-                .text_color(SHELL.red)
-                .child(div().w(6).h(6).rounded_full().bg(SHELL.red))
+                .text_color(S.red)
+                .child(div().w(6).h(6).rounded_full().bg(S.red))
                 .child(`${blocked} 대기`),
             ),
           )
@@ -477,20 +540,20 @@ export default class TopBar {
                 .gap(5)
                 .items_center()
                 .rounded_full()
-                .bg(SHELL.orangeSoft)
+                .bg(S.orangeSoft)
                 .text_size(10.5)
-                .font_medium()
-                .text_color("#ff8a61")
+                .font_semibold()
+                .text_color(S.orange)
                 .child(svg("mods/linux/icons/spinner.svg").size(10).spin(900))
                 .child(`${working}`),
             ),
           )
           .when(blocked === 0 && working === 0 && done > 0, (el) =>
-            el.child(div().w(7).h(7).rounded_full().bg(SHELL.green)),
+            el.child(div().w(7).h(7).rounded_full().bg(S.green)),
           ),
       )
       .child(
-        // RIGHT: System Telemetry, Nautilus/Git Drawer Toggles, Quick Settings, Yaru Window Controls
+        // RIGHT: Telemetry, Kanban/Files/Git Drawers, Light/Dark Toggle, Quick Settings, Window Controls
         h_flex()
           .flex_1()
           .justify_end()
@@ -504,12 +567,12 @@ export default class TopBar {
               .gap(5)
               .items_center()
               .rounded_full()
-              .bg(SHELL.pill)
+              .bg(S.pill)
               .cursor_pointer()
               .tooltip("시스템 정보 (Neofetch)")
               .text_size(11.5)
-              .text_color(SHELL.muted)
-              .hover((s) => s.bg(SHELL.pillHover).text_color(SHELL.text))
+              .text_color(S.muted)
+              .hover((s) => s.bg(S.pillHover).text_color(S.text))
               .on_click(() =>
                 openOverlay({
                   mod: "linux",
@@ -520,7 +583,7 @@ export default class TopBar {
                   props: { role: "about" },
                 }),
               )
-              .child(svg("mods/linux/icons/cpu.svg").size(13).text_color(SHELL.orange))
+              .child(svg("mods/linux/icons/cpu.svg").size(13).text_color(S.accent))
               .child(sysLabel),
           )
           .child(
@@ -531,65 +594,75 @@ export default class TopBar {
               .gap(2)
               .items_center()
               .rounded_full()
-              .bg(SHELL.pill)
+              .bg(S.pill)
               .child(
-                div()
-                  .id("gn-toggle-files")
-                  .w(24)
-                  .h(20)
-                  .rounded_full()
-                  .flex()
-                  .items_center()
-                  .justify_center()
-                  .cursor_pointer()
-                  .tooltip("Nautilus 파일 패널 토글")
-                  .bg(sidePanel === "files" ? SHELL.orange : "#00000000")
-                  .text_color(sidePanel === "files" ? "#ffffff" : SHELL.muted)
-                  .hover((s) =>
-                    s.bg(sidePanel === "files" ? SHELL.orange : SHELL.pillHover).text_color("#ffffff"),
-                  )
-                  .on_click(() => toggleSidePanel("files"))
-                  .child(svg("mods/linux/icons/folder.svg").size(13)),
+                drawerChip(
+                  "gn-toggle-kanban",
+                  "kanban",
+                  "칸반 보드 패널 토글 (우클릭: 전체 탭으로 열기)",
+                  "kanban",
+                  () =>
+                    run("tab.new", {
+                      space: activeSpace?.id,
+                      name: "Kanban Board",
+                      mod: "linux",
+                      props: { role: "kanban" },
+                    }),
+                ),
               )
               .child(
-                div()
-                  .id("gn-toggle-changes")
-                  .w(24)
-                  .h(20)
-                  .rounded_full()
-                  .flex()
-                  .items_center()
-                  .justify_center()
-                  .cursor_pointer()
-                  .tooltip("Git 변경사항 패널 토글")
-                  .bg(sidePanel === "changes" ? SHELL.orange : "#00000000")
-                  .text_color(sidePanel === "changes" ? "#ffffff" : SHELL.muted)
-                  .hover((s) =>
-                    s.bg(sidePanel === "changes" ? SHELL.orange : SHELL.pillHover).text_color("#ffffff"),
-                  )
-                  .on_click(() => toggleSidePanel("changes"))
-                  .child(svg("mods/linux/icons/git.svg").size(13)),
+                drawerChip(
+                  "gn-toggle-files",
+                  "folder",
+                  "Nautilus 파일 패널 토글",
+                  "files",
+                ),
+              )
+              .child(
+                drawerChip(
+                  "gn-toggle-changes",
+                  "git",
+                  "Git 변경사항 패널 토글",
+                  "changes",
+                ),
               ),
+          )
+          .child(
+            own(div())
+              .id("gn-theme-toggle")
+              .w(26)
+              .h(24)
+              .rounded_full()
+              .bg(S.pill)
+              .cursor_pointer()
+              .tooltip(light ? "어두운 테마로 전환 (Yaru Dark)" : "밝은 테마로 전환 (Yaru Light)")
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_color(light ? "#b58300" : "#f8e45c")
+              .hover((s) => s.bg(S.pillHover).text_color(S.accent))
+              .on_click(() => toggleLightDarkTheme(t))
+              .child(svg(`mods/linux/icons/${light ? "moon" : "sun"}.svg`).size(13.5)),
           )
           .child(
             own(h_flex())
               .id("gn-quick")
               .h(24)
               .px(9)
-              .gap(7)
+              .gap(6)
               .items_center()
               .rounded_full()
-              .bg(SHELL.pill)
+              .bg(S.pill)
               .cursor_pointer()
-              .tooltip("GNOME 빠른 설정 (테마·배율·팔레트)")
-              .text_color(SHELL.muted)
-              .hover((s) => s.bg(SHELL.pillHover).text_color(SHELL.text))
+              .tooltip("GNOME 빠른 설정 (테마 4종·사이드바·배율)")
+              .text_color(S.muted)
+              .hover((s) => s.bg(S.pillHover).text_color(S.text))
               .on_click(() =>
                 openOverlay({
                   mod: "linux",
                   kind: "popup",
-                  width: 332,
-                  height: 326,
+                  width: 356,
+                  height: 430,
                   frame: "none",
                   props: { role: "quick" },
                 }),
@@ -601,12 +674,12 @@ export default class TopBar {
           .when(Boolean(w.buttons), (el) =>
             el.child(
               h_flex()
-                .pl(4)
-                .gap(6)
+                .pl(3)
+                .gap(5)
                 .items_center()
-                .child(winBtn("gn-win-min", "min", "window.minimize"))
-                .child(winBtn("gn-win-max", w.maximized ? "restore" : "max", "window.maximize"))
-                .child(winBtn("gn-win-close", "close", "window.close", true)),
+                .child(winBtn(S, "gn-win-min", "min", "window.minimize"))
+                .child(winBtn(S, "gn-win-max", w.maximized ? "restore" : "max", "window.maximize"))
+                .child(winBtn(S, "gn-win-close", "close", "window.close", true)),
             ),
           ),
       );

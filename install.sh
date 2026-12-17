@@ -37,7 +37,8 @@ if [ "$UNINSTALL" -eq 1 ]; then
   fi
   rm -rf "$APP_HOME/mods/linux"
   rm -f "$APP_HOME/layouts/linux.json" "$APP_HOME/layouts/linux.svg"
-  rm -f "$APP_HOME/themes/ubuntu-yaru.json" "$APP_HOME/themes/ubuntu-yaru-light.json"
+  rm -f "$APP_HOME/themes/ubuntu-yaru.json" "$APP_HOME/themes/ubuntu-yaru-dark-slate.json" \
+        "$APP_HOME/themes/ubuntu-yaru-light.json" "$APP_HOME/themes/gnome-adwaita-light.json"
   echo "Uninstalled."
   exit 0
 fi
@@ -51,8 +52,7 @@ cp "$SCRIPT_DIR/mods/linux/"*.js "$APP_HOME/mods/linux/"
 cp "$SCRIPT_DIR/mods/linux/icons/"*.svg "$APP_HOME/mods/linux/icons/"
 cp "$SCRIPT_DIR/mods/linux/fonts/"* "$APP_HOME/mods/linux/fonts/"
 
-cp "$SCRIPT_DIR/themes/ubuntu-yaru.json" "$APP_HOME/themes/ubuntu-yaru.json"
-cp "$SCRIPT_DIR/themes/ubuntu-yaru-light.json" "$APP_HOME/themes/ubuntu-yaru-light.json"
+cp "$SCRIPT_DIR/themes/"*.json "$APP_HOME/themes/"
 cp "$SCRIPT_DIR/layouts/linux.svg" "$APP_HOME/layouts/linux.svg"
 cp "$SCRIPT_DIR/layouts/linux.json" "$APP_HOME/layouts/linux.json"
 

@@ -11,22 +11,28 @@
   "ui_font": "Ubuntu Sans",
   "terminal_padding": [8, 14],
   "terminal_line_height": 1.06,
-  "background": {
-    "gradient": ["#4a123b", "#22081e"],
-    "angle": 135
-  },
+  "background": "canvas",
   "options": {
     "wallpaper": {
       "kind": "choice",
       "label": "Desktop wallpaper",
-      "description": "Ubuntu GNOME desktop backdrop behind terminal windows.",
-      "default": "aubergine",
+      "description": "Follows Light/Dark theme canvas automatically, or uses a fixed Ubuntu gradient.",
+      "default": "auto",
       "choices": [
-        { "value": "aubergine", "label": "Ubuntu Aubergine" },
-        { "value": "jammy", "label": "Canonical Plum" },
+        { "value": "auto", "label": "Auto (Follow Light / Dark Theme)" },
+        { "value": "aubergine", "label": "Ubuntu Aubergine Gradient" },
+        { "value": "jammy", "label": "Canonical Plum Gradient" },
         { "value": "yaru_dark", "label": "Yaru Dark Slate" }
       ],
       "set": {
+        "aubergine": {
+          "root": {
+            "background": {
+              "gradient": ["#4a123b", "#22081e"],
+              "angle": 135
+            }
+          }
+        },
         "jammy": {
           "root": {
             "background": {
@@ -44,20 +50,13 @@
     },
     "dock_style": {
       "kind": "choice",
-      "label": "Ubuntu Dock",
-      "description": "Left Dash-to-Dock panel or floating island style.",
+      "label": "Ubuntu Dock style",
+      "description": "Full-height panel or floating island sidebar.",
       "default": "panel",
       "choices": [
         { "value": "panel", "label": "Full Panel" },
         { "value": "floating", "label": "Floating Dock" }
-      ],
-      "set": {
-        "floating": {
-          "sidebar": {
-            "size": { "px": 66 }
-          }
-        }
-      }
+      ]
     },
     "window_gaps": {
       "kind": "choice",
@@ -113,12 +112,20 @@
     {
       "id": "desktop-body",
       "type": "row",
-      "resizable": false,
+      "resizable": true,
+      "divider": {
+        "width": 1,
+        "color": "#00000000",
+        "hover": "accent",
+        "active": "accent"
+      },
       "children": [
         {
           "id": "sidebar",
           "type": "block",
           "size": { "px": 60 },
+          "min": 58,
+          "max": 420,
           "content": {
             "mod": "linux",
             "props": { "role": "dock" }
@@ -179,9 +186,9 @@
                   "id": "panel",
                   "type": "column",
                   "hidden": true,
-                  "size": { "px": 360 },
-                  "min": 260,
-                  "max": 860,
+                  "size": { "px": 410 },
+                  "min": 280,
+                  "max": 940,
                   "radius": 10,
                   "background": "surface",
                   "border": {
@@ -192,8 +199,16 @@
                     {
                       "id": "panel-body",
                       "type": "stack",
-                      "active": "files",
+                      "active": "kanban",
                       "children": [
+                        {
+                          "id": "kanban",
+                          "type": "block",
+                          "content": {
+                            "mod": "linux",
+                            "props": { "role": "kanban", "drawer": true }
+                          }
+                        },
                         {
                           "id": "files",
                           "type": "block",

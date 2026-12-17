@@ -4,6 +4,7 @@ import TopBar from "./topbar.js";
 import Dock from "./dock.js";
 import TabBar from "./tabbar.js";
 import HeaderBar from "./headerbar.js";
+import KanbanBoard from "./kanban.js";
 import {
   QuickSettingsOverlay,
   CalendarCenterOverlay,
@@ -17,6 +18,7 @@ const ROLES = {
   dock: Dock,
   tabbar: TabBar,
   headerbar: HeaderBar,
+  kanban: KanbanBoard,
   quick: QuickSettingsOverlay,
   calendar: CalendarCenterOverlay,
   activities: ActivitiesOverlay,

@@ -20,6 +20,13 @@ import {
 } from "herdr";
 import {
   SHELL,
+  RAIL_WIDTH,
+  EXPANDED_WIDTH,
+  WIDE_WIDTH,
+  LINUX_THEMES,
+  isLightTheme,
+  applyLinuxTheme,
+  toggleLightDarkTheme,
   userName,
   shortPath,
   programGraphic,
@@ -28,6 +35,8 @@ import {
   spaceTileMeta,
   activeSidePanel,
   toggleSidePanel,
+  sidebarWidth,
+  setSidebarWidth,
   statusColor,
 } from "./helpers.js";
 import { linuxTelemetry } from "./topbar.js";
@@ -40,7 +49,7 @@ function cardShell(t, id, child) {
     .id(id)
     .size_full()
     .p(14)
-    .gap(12)
+    .gap(11)
     .rounded(16)
     .bg(t.popover)
     .border_1()
@@ -78,7 +87,7 @@ function headerRow(t, title, subtitle, onClose) {
           .flex()
           .items_center()
           .justify_center()
-          .hover((s) => s.bg(SHELL.orange).text_color("#ffffff"))
+          .hover((s) => s.bg(t.accent).text_color("#ffffff"))
           .on_click(onClose)
           .child(svg("mods/linux/icons/close.svg").size(12)),
       ),
@@ -91,9 +100,11 @@ export class QuickSettingsOverlay {
   render() {
     const t = theme();
     const s = settings() ?? {};
-    const isDark = s.dark !== false;
+    const light = isLightTheme(t);
+    const curTheme = String(shared("linux.theme.current") || (light ? "ubuntu-yaru-light" : "ubuntu-yaru"));
     const zoomPct = Math.round((Number(s.zoom) || 1) * 100);
     const side = activeSidePanel();
+    const sbW = sidebarWidth();
     const ov = props()?.overlay;
     const close = () => ov && closeOverlay(ov);
 
@@ -101,53 +112,53 @@ export class QuickSettingsOverlay {
       h_flex()
         .id(id)
         .flex_1()
-        .h(46)
-        .px(11)
-        .gap(9)
+        .h(44)
+        .px(10)
+        .gap(8)
         .items_center()
-        .rounded(13)
+        .rounded(12)
         .cursor_pointer()
-        .bg(active ? SHELL.orange : t.raised)
+        .bg(active ? t.accent : t.raised)
         .border_1()
-        .border_color(active ? SHELL.orange : t.border)
+        .border_color(active ? t.accent : t.border)
         .text_color(active ? "#ffffff" : t.foreground)
-        .hover((st) => st.bg(active ? "#ff622e" : t.hover))
+        .hover((st) => st.bg(active ? t.accent : t.hover))
         .on_click(onClick)
         .child(
           svg(`mods/linux/icons/${icon}.svg`)
-            .size(16)
+            .size(15)
             .text_color(active ? "#ffffff" : t.muted),
         )
         .child(
           v_flex()
             .min_w(0)
-            .child(div().text_size(12.2).font_semibold().truncate().child(label))
+            .child(div().text_size(12).font_semibold().truncate().child(label))
             .child(
               div()
-                .text_size(10.5)
+                .text_size(10.2)
                 .truncate()
-                .text_color(active ? "#ffe3d8" : t.dim)
+                .text_color(active ? "#ffffffcc" : t.dim)
                 .child(sub),
             ),
         );
 
-    const smallAction = (id, label, onClick) =>
+    const smallAction = (id, label, onClick, active = false) =>
       div()
         .id(id)
         .flex_1()
-        .h(30)
-        .rounded(9)
-        .bg(t.raised)
+        .h(28)
+        .rounded(8)
+        .bg(active ? t.accent : t.raised)
         .border_1()
-        .border_color(t.border)
+        .border_color(active ? t.accent : t.border)
         .cursor_pointer()
         .flex()
         .items_center()
         .justify_center()
-        .text_size(11.5)
+        .text_size(11.2)
         .font_medium()
-        .text_color(t.muted)
-        .hover((st) => st.bg(t.hover).text_color(t.foreground))
+        .text_color(active ? "#ffffff" : t.muted)
+        .hover((st) => st.bg(active ? t.accent : t.hover).text_color(active ? "#ffffff" : t.foreground))
         .on_click(onClick)
         .child(label);
 
@@ -157,7 +168,7 @@ export class QuickSettingsOverlay {
       v_flex()
         .size_full()
         .justify_between()
-        .gap(10)
+        .gap(9)
         .child(
           // Top system bar inside Quick Settings
           h_flex()
@@ -169,7 +180,7 @@ export class QuickSettingsOverlay {
                 .gap(7)
                 .items_center()
                 .px(9)
-                .h(28)
+                .h(27)
                 .rounded_full()
                 .bg(t.raised)
                 .child(image("mods/linux/icons/tux.svg").w(15).h(15))
@@ -188,7 +199,7 @@ export class QuickSettingsOverlay {
                   div()
                     .id("qs-about")
                     .px(9)
-                    .h(28)
+                    .h(27)
                     .rounded_full()
                     .bg(t.raised)
                     .cursor_pointer()
@@ -213,8 +224,8 @@ export class QuickSettingsOverlay {
                 .child(
                   div()
                     .id("qs-settings")
-                    .w(28)
-                    .h(28)
+                    .w(27)
+                    .h(27)
                     .rounded_full()
                     .bg(t.raised)
                     .cursor_pointer()
@@ -233,25 +244,36 @@ export class QuickSettingsOverlay {
             ),
         )
         .child(
-          // 2x2 GNOME Quick Toggles
+          // 2x2 GNOME Quick Toggles (Dark/Light, Kanban, Files, Git)
           v_flex()
-            .gap(8)
+            .gap(7)
             .child(
               h_flex()
-                .gap(8)
+                .gap(7)
                 .child(
                   togglePill(
-                    "qs-dark",
-                    "sliders",
-                    isDark ? "Yaru 다크" : "Yaru 라이트",
-                    isDark ? "Aubergine" : "Light GTK",
-                    isDark,
-                    () =>
-                      run("app.theme", {
-                        name: isDark ? "ubuntu-yaru-light" : "ubuntu-yaru",
-                      }),
+                    "qs-dark-light",
+                    light ? "sun" : "moon",
+                    light ? "밝은 테마 켜짐" : "어두운 테마 켜짐",
+                    "클릭하여 전환",
+                    !light,
+                    () => toggleLightDarkTheme(t),
                   ),
                 )
+                .child(
+                  togglePill(
+                    "qs-kanban",
+                    "kanban",
+                    "칸반 보드",
+                    side === "kanban" ? "사이드 패널 열림" : "할 일 · 에이전트",
+                    side === "kanban",
+                    () => toggleSidePanel("kanban"),
+                  ),
+                ),
+            )
+            .child(
+              h_flex()
+                .gap(7)
                 .child(
                   togglePill(
                     "qs-files",
@@ -261,11 +283,7 @@ export class QuickSettingsOverlay {
                     side === "files",
                     () => toggleSidePanel("files"),
                   ),
-                ),
-            )
-            .child(
-              h_flex()
-                .gap(8)
+                )
                 .child(
                   togglePill(
                     "qs-git",
@@ -275,42 +293,107 @@ export class QuickSettingsOverlay {
                     side === "changes",
                     () => toggleSidePanel("changes"),
                   ),
-                )
-                .child(
-                  togglePill(
-                    "qs-overview",
-                    "grid",
-                    "Activities",
-                    `${spaces().length} 스페이스`,
-                    false,
-                    () => {
-                      close();
-                      openOverlay({
-                        mod: "linux",
-                        kind: "dialog",
-                        width: 740,
-                        height: 460,
-                        frame: "none",
-                        props: { role: "activities" },
-                      });
-                    },
-                  ),
                 ),
+            ),
+        )
+        .child(
+          // 4 Theme Presets Selector (2 Dark + 2 Light)
+          v_flex()
+            .gap(5)
+            .p(8)
+            .rounded(11)
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border)
+            .child(
+              div()
+                .text_size(11)
+                .font_semibold()
+                .text_color(t.dim)
+                .child("테마 프리셋 (어두운 테마 / 밝은 테마)"),
+            )
+            .child(
+              h_flex()
+                .gap(5)
+                .flex_wrap()
+                .children(
+                  LINUX_THEMES.map((tm) => {
+                    const selected = curTheme === tm.id && tm.light === light;
+                    return h_flex()
+                      .id(`qs-tm-${tm.id}`)
+                      .w(150)
+                      .h(26)
+                      .px(8)
+                      .gap(6)
+                      .items_center()
+                      .rounded(7)
+                      .cursor_pointer()
+                      .bg(selected ? t.accent : t.surface)
+                      .border_1()
+                      .border_color(selected ? t.accent : t.border)
+                      .text_size(11)
+                      .text_color(selected ? "#ffffff" : t.foreground)
+                      .hover((st) => st.border_color(t.accent))
+                      .on_click(() => applyLinuxTheme(tm.id))
+                      .child(
+                        div()
+                          .w(11)
+                          .h(11)
+                          .rounded_full()
+                          .bg(tm.swatch)
+                          .border_1()
+                          .border_color(t.border),
+                      )
+                      .child(div().truncate().child(tm.label));
+                  }),
+                ),
+            ),
+        )
+        .child(
+          // Sidebar Expansion Presets Row
+          h_flex()
+            .w_full()
+            .gap(5)
+            .items_center()
+            .child(div().text_size(11.2).text_color(t.muted).pr(4).child("사이드바:"))
+            .child(
+              smallAction(
+                "qs-sb-rail",
+                "아이콘 독 (60)",
+                () => setSidebarWidth(RAIL_WIDTH),
+                sbW > 0 && sbW < 148,
+              ),
+            )
+            .child(
+              smallAction(
+                "qs-sb-exp",
+                "확대 (264)",
+                () => setSidebarWidth(EXPANDED_WIDTH),
+                sbW >= 148 && sbW < 305,
+              ),
+            )
+            .child(
+              smallAction(
+                "qs-sb-wide",
+                "와이드 (328)",
+                () => setSidebarWidth(WIDE_WIDTH),
+                sbW >= 305,
+              ),
             ),
         )
         .child(
           // Display Scale / Zoom row
           h_flex()
             .w_full()
-            .h(38)
+            .h(34)
             .px(10)
             .items_center()
             .justify_between()
-            .rounded(11)
+            .rounded(10)
             .bg(t.raised)
             .border_1()
             .border_color(t.border)
-            .child(div().text_size(12).text_color(t.muted).child("화면 배율 (Zoom)"))
+            .child(div().text_size(11.5).text_color(t.muted).child("화면 배율 (Zoom)"))
             .child(
               h_flex()
                 .gap(6)
@@ -318,23 +401,23 @@ export class QuickSettingsOverlay {
                 .child(
                   div()
                     .id("qs-zoom-out")
-                    .w(24)
-                    .h(24)
+                    .w(22)
+                    .h(22)
                     .rounded_full()
                     .bg(t.hover)
                     .cursor_pointer()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .hover((st) => st.bg(SHELL.orange).text_color("#ffffff"))
+                    .hover((st) => st.bg(t.accent).text_color("#ffffff"))
                     .on_click(() => run("app.zoom_out"))
                     .child("−"),
                 )
                 .child(
                   div()
                     .id("qs-zoom-reset")
-                    .px(8)
-                    .h(24)
+                    .px(7)
+                    .h(22)
                     .rounded(6)
                     .cursor_pointer()
                     .flex()
@@ -347,15 +430,15 @@ export class QuickSettingsOverlay {
                 .child(
                   div()
                     .id("qs-zoom-in")
-                    .w(24)
-                    .h(24)
+                    .w(22)
+                    .h(22)
                     .rounded_full()
                     .bg(t.hover)
                     .cursor_pointer()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .hover((st) => st.bg(SHELL.orange).text_color("#ffffff"))
+                    .hover((st) => st.bg(t.accent).text_color("#ffffff"))
                     .on_click(() => run("app.zoom_in"))
                     .child("+"),
                 ),
@@ -366,15 +449,19 @@ export class QuickSettingsOverlay {
           h_flex()
             .gap(6)
             .child(
-              smallAction("qs-palette", "명령 팔레트", () => {
+              smallAction("qs-kanban-tab", "칸반 전체 탭", () => {
                 close();
-                run("app.palette");
+                run("tab.new", {
+                  name: "Kanban Board",
+                  mod: "linux",
+                  props: { role: "kanban" },
+                });
               }),
             )
             .child(
-              smallAction("qs-search", "터미널 검색", () => {
+              smallAction("qs-palette", "명령 팔레트", () => {
                 close();
-                run("terminal.search");
+                run("app.palette");
               }),
             )
             .child(
@@ -472,7 +559,7 @@ export class CalendarCenterOverlay {
                             a.status === "blocked" ? t.blocked : t.border,
                           )
                           .cursor_pointer()
-                          .hover((s) => s.bg(t.hover).border_color(SHELL.orange))
+                          .hover((s) => s.bg(t.hover).border_color(t.accent))
                           .on_click(() => {
                             close();
                             run("agent.focus", { terminal: a.address });
@@ -527,8 +614,8 @@ export class CalendarCenterOverlay {
                   div()
                     .text_size(11.5)
                     .font_semibold()
-                    .text_color(SHELL.orange)
-                    .child(`${ WEEKDAYS[now.getDay()] }요일`),
+                    .text_color(t.accent)
+                    .child(`${WEEKDAYS[now.getDay()]}요일`),
                 )
                 .child(
                   div()
@@ -570,7 +657,7 @@ export class CalendarCenterOverlay {
                             .justify_center()
                             .text_size(11.5)
                             .when(Boolean(cell?.isToday), (el) =>
-                              el.bg(SHELL.orange).font_bold().text_color("#ffffff"),
+                              el.bg(t.accent).font_bold().text_color("#ffffff"),
                             )
                             .when(Boolean(cell && !cell.isToday), (el) =>
                               el.text_color(t.foreground),
@@ -594,7 +681,7 @@ export class CalendarCenterOverlay {
                 .child(div().truncate().child(linuxTelemetry.os || "Ubuntu Linux"))
                 .child(
                   div()
-                    .text_color(SHELL.orange)
+                    .text_color(t.accent)
                     .child(
                       linuxTelemetry.load ? `load ${linuxTelemetry.load.split(" ")[0]}` : "GNOME",
                     ),
@@ -648,10 +735,10 @@ export class ActivitiesOverlay {
                   .gap(5)
                   .rounded(12)
                   .cursor_pointer()
-                  .bg(s.active ? "#4d2320" : t.raised)
+                  .bg(s.active ? t.selected : t.raised)
                   .border_2()
-                  .border_color(s.active ? SHELL.orange : t.border)
-                  .hover((st) => st.border_color(SHELL.orange))
+                  .border_color(s.active ? t.accent : t.border)
+                  .hover((st) => st.border_color(t.accent))
                   .on_click(() => {
                     run("space.select", { id: s.id });
                   })
@@ -701,7 +788,7 @@ export class ActivitiesOverlay {
                 .justify_center()
                 .gap(4)
                 .text_color(t.muted)
-                .hover((st) => st.bg(t.hover).border_color(SHELL.orange).text_color(t.foreground))
+                .hover((st) => st.bg(t.hover).border_color(t.accent).text_color(t.foreground))
                 .on_click(() => {
                   close();
                   run("space.new");
@@ -731,25 +818,55 @@ export class ActivitiesOverlay {
                     ),
                 )
                 .child(
-                  div()
-                    .id("act-open-picker")
-                    .px(9)
-                    .h(24)
-                    .rounded_full()
-                    .bg(t.raised)
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .gap(5)
-                    .text_size(11)
-                    .text_color(t.muted)
-                    .hover((st) => st.bg(t.hover).text_color(t.foreground))
-                    .on_click(() => {
-                      close();
-                      openOverlay({ mod: "picker", kind: "popup", width: 620, height: 0.78 });
-                    })
-                    .child(svg("mods/linux/icons/search.svg").size(11.5))
-                    .child("전체 검색 (Ctrl+Shift+K)"),
+                  h_flex()
+                    .gap(6)
+                    .child(
+                      div()
+                        .id("act-open-kanban")
+                        .px(9)
+                        .h(24)
+                        .rounded_full()
+                        .bg(t.raised)
+                        .cursor_pointer()
+                        .flex()
+                        .items_center()
+                        .gap(5)
+                        .text_size(11)
+                        .text_color(t.muted)
+                        .hover((st) => st.bg(t.hover).text_color(t.foreground))
+                        .on_click(() => {
+                          close();
+                          run("tab.new", {
+                            space: activeSpace?.id,
+                            name: "Kanban Board",
+                            mod: "linux",
+                            props: { role: "kanban" },
+                          });
+                        })
+                        .child(svg("mods/linux/icons/kanban.svg").size(11.5).text_color(t.accent))
+                        .child("칸반 보드 탭 열기"),
+                    )
+                    .child(
+                      div()
+                        .id("act-open-picker")
+                        .px(9)
+                        .h(24)
+                        .rounded_full()
+                        .bg(t.raised)
+                        .cursor_pointer()
+                        .flex()
+                        .items_center()
+                        .gap(5)
+                        .text_size(11)
+                        .text_color(t.muted)
+                        .hover((st) => st.bg(t.hover).text_color(t.foreground))
+                        .on_click(() => {
+                          close();
+                          openOverlay({ mod: "picker", kind: "popup", width: 620, height: 0.78 });
+                        })
+                        .child(svg("mods/linux/icons/search.svg").size(11.5))
+                        .child("전체 검색 (Ctrl+Shift+K)"),
+                    ),
                 ),
             )
             .child(
@@ -774,8 +891,8 @@ export class ActivitiesOverlay {
                       .cursor_pointer()
                       .bg(t.background)
                       .border_2()
-                      .border_color(tab.active ? SHELL.orange : t.border)
-                      .hover((st) => st.border_color(SHELL.orange).bg(t.raised))
+                      .border_color(tab.active ? t.accent : t.border)
+                      .hover((st) => st.border_color(t.accent).bg(t.raised))
                       .on_click(() => {
                         if (tab.settled) run("tab.unsettle", { id: tab.id });
                         run("tab.select", { id: tab.id });
@@ -848,6 +965,7 @@ export class AppGridOverlay {
 
   render() {
     const t = theme();
+    const light = isLightTheme(t);
     const ov = props()?.overlay;
     const close = () => ov && closeOverlay(ov);
     const activeSpace = spaces().find((s) => s.active);
@@ -857,7 +975,7 @@ export class AppGridOverlay {
     const tile = (id, iconEl, title, sub, onClick) =>
       v_flex()
         .id(id)
-        .w(112)
+        .w(114)
         .h(98)
         .p(8)
         .gap(5)
@@ -868,7 +986,7 @@ export class AppGridOverlay {
         .bg(t.raised)
         .border_1()
         .border_color(t.border)
-        .hover((s) => s.bg(t.hover).border_color(SHELL.orange))
+        .hover((s) => s.bg(t.hover).border_color(t.accent))
         .on_click(() => {
           close();
           onClick();
@@ -886,8 +1004,8 @@ export class AppGridOverlay {
             .justify_center()
             .child(iconEl),
         )
-        .child(div().max_w(98).truncate().text_size(11.8).font_semibold().child(title))
-        .child(div().max_w(98).truncate().text_size(10).text_color(t.dim).child(sub));
+        .child(div().max_w(100).truncate().text_size(11.8).font_semibold().child(title))
+        .child(div().max_w(100).truncate().text_size(10).text_color(t.dim).child(sub));
 
     return cardShell(
       t,
@@ -895,7 +1013,7 @@ export class AppGridOverlay {
       v_flex()
         .size_full()
         .gap(12)
-        .child(headerRow(t, "Show Applications", "리눅스 유틸리티 & 코딩 에이전트", close))
+        .child(headerRow(t, "Show Applications", "리눅스 유틸리티 · 칸반 · 코딩 에이전트", close))
         .child(
           h_flex()
             .flex_1()
@@ -906,10 +1024,25 @@ export class AppGridOverlay {
             .child(
               tile(
                 "app-gnome-term",
-                svg("mods/linux/icons/terminal.svg").size(22).text_color(SHELL.orange),
+                svg("mods/linux/icons/terminal.svg").size(22).text_color(t.accent),
                 "GNOME Terminal",
                 "기본 인터랙티브 셸",
                 () => run("tab.new", { space: activeSpace?.id }),
+              ),
+            )
+            .child(
+              tile(
+                "app-kanban-tab",
+                svg("mods/linux/icons/kanban.svg").size(22).text_color("#e95420"),
+                "Kanban Board",
+                "4열 작업 · 에이전트 보드",
+                () =>
+                  run("tab.new", {
+                    space: activeSpace?.id,
+                    name: "Kanban Board",
+                    mod: "linux",
+                    props: { role: "kanban" },
+                  }),
               ),
             )
             .children(
@@ -921,6 +1054,17 @@ export class AppGridOverlay {
                   "코딩 에이전트",
                   () => run("tab.new", { space: activeSpace?.id, argv: ag.run }),
                 ),
+              ),
+            )
+            .child(
+              tile(
+                "app-theme-switch",
+                svg(`mods/linux/icons/${light ? "moon" : "sun"}.svg`)
+                  .size(22)
+                  .text_color(light ? "#3584e4" : "#f5c211"),
+                light ? "어두운 테마 전환" : "밝은 테마 전환",
+                light ? "Yaru Dark 적용" : "Yaru Light 적용",
+                () => toggleLightDarkTheme(t),
               ),
             )
             .child(
@@ -954,7 +1098,7 @@ export class AppGridOverlay {
             .child(
               tile(
                 "app-nautilus",
-                svg("mods/linux/icons/folder.svg").size(22).text_color("#f3a07f"),
+                svg("mods/linux/icons/folder.svg").size(22).text_color("#e97448"),
                 "Nautilus Files",
                 "파일 탐색 패널",
                 () => toggleSidePanel("files"),
@@ -963,7 +1107,7 @@ export class AppGridOverlay {
             .child(
               tile(
                 "app-git-diff",
-                svg("mods/linux/icons/git.svg").size(22).text_color("#c061cb"),
+                svg("mods/linux/icons/git.svg").size(22).text_color("#9141ac"),
                 "Git Changes",
                 "저장소 변경사항",
                 () => toggleSidePanel("changes"),
@@ -1067,6 +1211,7 @@ export class AboutUbuntuOverlay {
 
   render() {
     const t = theme();
+    const light = isLightTheme(t);
     const ov = props()?.overlay;
     const close = () => ov && closeOverlay(ov);
     const up = updates();
@@ -1076,7 +1221,7 @@ export class AboutUbuntuOverlay {
         .gap(8)
         .font_family("Ubuntu Sans Mono")
         .text_size(12)
-        .child(div().w(84).flex_none().font_bold().text_color(SHELL.orange).child(k))
+        .child(div().w(84).flex_none().font_bold().text_color(t.accent).child(k))
         .child(div().flex_1().truncate().text_color(t.foreground).child(v || "—"));
 
     const swatches = [
@@ -1104,15 +1249,14 @@ export class AboutUbuntuOverlay {
             .items_center()
             .px(6)
             .child(
-              // Left emblem card
               v_flex()
                 .w(132)
                 .h(180)
                 .flex_none()
                 .rounded(14)
-                .bg("#2c001e")
+                .bg(light ? "#fbe8e0" : "#2c001e")
                 .border_1()
-                .border_color("#77216f")
+                .border_color(light ? "#e95420" : "#77216f")
                 .items_center()
                 .justify_center()
                 .gap(10)
@@ -1126,13 +1270,12 @@ export class AboutUbuntuOverlay {
                       div()
                         .font_bold()
                         .text_size(12.5)
-                        .text_color("#ffffff")
-                        .child("Ubuntu Yaru"),
+                        .text_color(light ? "#241f26" : "#ffffff")
+                        .child(light ? "Yaru Light" : "Yaru Dark"),
                     ),
                 ),
             )
             .child(
-              // Right Neofetch specs
               v_flex()
                 .flex_1()
                 .min_w(0)
@@ -1142,13 +1285,18 @@ export class AboutUbuntuOverlay {
                     .font_family("Ubuntu Sans Mono")
                     .font_bold()
                     .text_size(13)
-                    .text_color(SHELL.orange)
+                    .text_color(t.accent)
                     .child(`${userName()}@${linuxTelemetry.host || "ubuntu"}`),
                 )
                 .child(div().w_full().h(1).my(2).bg(t.border))
                 .child(row("OS", linuxTelemetry.os))
                 .child(row("Kernel", linuxTelemetry.kernel || "Linux"))
-                .child(row("DE / Theme", "Ubuntu GNOME · Yaru Aubergine"))
+                .child(
+                  row(
+                    "DE / Theme",
+                    light ? "Ubuntu GNOME · Yaru Light" : "Ubuntu GNOME · Yaru Dark",
+                  ),
+                )
                 .child(row("Font", "Ubuntu Sans / Ubuntu Sans Mono"))
                 .when(Boolean(this.cpuModel), (el) => el.child(row("CPU", this.cpuModel)))
                 .child(
@@ -1196,13 +1344,13 @@ export class AboutUbuntuOverlay {
                 .px(14)
                 .h(28)
                 .rounded(8)
-                .bg(SHELL.orange)
+                .bg(t.accent)
                 .text_color("#ffffff")
                 .font_semibold()
                 .cursor_pointer()
                 .flex()
                 .items_center()
-                .hover((s) => s.bg("#ff6633"))
+                .hover((s) => s.opacity(0.9))
                 .on_click(close)
                 .child("닫기"),
             ),

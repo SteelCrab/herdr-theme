@@ -3,6 +3,17 @@
   "title": "Ubuntu GNOME Desktop",
   "palette": [
     {
+      "title": "Ubuntu GNOME: Open Kanban Board Tab (칸반 보드)",
+      "command": "tab.new",
+      "args": {
+        "name": "Kanban Board",
+        "mod": "linux",
+        "props": { "role": "kanban" }
+      },
+      "group": "Ubuntu",
+      "words": "kanban board todo tasks agents 칸반 보드 할일"
+    },
+    {
       "title": "Ubuntu GNOME: Activities Overview",
       "command": "mod.open",
       "args": { "name": "linux" },

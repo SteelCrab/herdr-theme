@@ -1,25 +1,38 @@
-import { div, svg } from "gpui-kit";
+import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import {
   spaces,
+  panes,
   agents,
   run,
+  theme,
+  settings,
   checking,
   setAgentOrder,
   openOverlay,
   layoutOptions,
 } from "herdr";
 import {
-  SHELL,
+  RAIL_WIDTH,
+  EXPANDED_WIDTH,
+  WIDE_WIDTH,
+  EXPAND_THRESHOLD,
+  shellPalette,
   programGraphic,
+  leadPane,
+  tabLabel,
   spaceTileMeta,
   activeSidePanel,
   toggleSidePanel,
+  toggleSidebarExpand,
+  setSidebarWidth,
+  sidebarWidth,
+  statusColor,
 } from "./helpers.js";
 
 const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
 
-function statusBadge(status) {
+function statusBadge(S, status) {
   if (!status || status === "idle") return null;
   if (status === "working") {
     return div()
@@ -29,15 +42,15 @@ function statusBadge(status) {
       .w(15)
       .h(15)
       .rounded_full()
-      .bg(SHELL.dock)
+      .bg(S.dock)
       .border_1()
-      .border_color("#3a2d42")
+      .border_color(S.border)
       .flex()
       .items_center()
       .justify_center()
-      .child(svg("mods/linux/icons/spinner.svg").size(10).text_color(SHELL.orange).spin(900));
+      .child(svg("mods/linux/icons/spinner.svg").size(10).text_color(S.orange).spin(900));
   }
-  const color = status === "blocked" ? SHELL.red : SHELL.green;
+  const color = status === "blocked" ? S.red : S.green;
   return div()
     .absolute()
     .bottom(-2)
@@ -46,14 +59,495 @@ function statusBadge(status) {
     .h(11)
     .rounded_full()
     .border_2()
-    .border_color(SHELL.dock)
+    .border_color(S.dock)
     .bg(color);
 }
 
+const STATUS_KO = {
+  working: "작업중",
+  blocked: "입력 대기",
+  done: "완료",
+  idle: "대기",
+};
+
 export default class Dock {
-  init() {}
+  init() {
+    this.measuredW = null;
+  }
+
+  onResize(size, cx) {
+    const z = Number(settings()?.zoom) || 1;
+    const w = Math.round(size.width / z);
+    if (this.measuredW === null || Math.abs(this.measuredW - w) >= 2) {
+      this.measuredW = w;
+      cx.notify();
+    }
+  }
+
+  renderExpanded(S, t, allSpaces, activeSpace, sortedAgents, sidePanel, curWidth, floating) {
+    const allPanes = panes();
+    const isWide = curWidth >= WIDE_WIDTH - 12;
+
+    const spaceRow = (s, idx) => {
+      const meta = spaceTileMeta(s, idx);
+      const visibleTabs = (s.tabs ?? []).filter((c) => !c.settled);
+
+      return v_flex()
+        .gap(3)
+        .w_full()
+        .child(
+          h_flex()
+            .id(`sb-exp-space-${s.id}`)
+            .w_full()
+            .h(38)
+            .px(8)
+            .gap(8)
+            .items_center()
+            .rounded(10)
+            .cursor_pointer()
+            .bg(s.active ? S.tileActive : "#00000000")
+            .border_1()
+            .border_color(s.active ? S.accent : "#00000000")
+            .hover((st) => st.bg(s.active ? S.tileActive : S.tileHover))
+            .on_click(() => run("space.select", { id: s.id }))
+            .on_mouse_down("right", (_e, cx) => {
+              cx.stop_propagation();
+              openOverlay({
+                mod: "menu",
+                kind: "popup",
+                width: 210,
+                props: { tab: "space", target: { id: s.id } },
+              });
+            })
+            .child(
+              div()
+                .w(24)
+                .h(24)
+                .flex_none()
+                .rounded(7)
+                .bg(meta.color)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(11.5)
+                .font_bold()
+                .text_color("#ffffff")
+                .child(
+                  s.machine
+                    ? svg("mods/linux/icons/server.svg").size(13).text_color("#ffffff")
+                    : meta.mark,
+                ),
+            )
+            .child(
+              v_flex()
+                .flex_1()
+                .min_w(0)
+                .child(
+                  h_flex()
+                    .gap(5)
+                    .items_center()
+                    .child(
+                      div()
+                        .flex_1()
+                        .min_w(0)
+                        .truncate()
+                        .text_size(12.3)
+                        .font_semibold()
+                        .text_color(s.active ? S.text : S.muted)
+                        .child(s.name),
+                    )
+                    .when(Boolean(s.machine), (el) =>
+                      el.child(
+                        div()
+                          .px(4)
+                          .rounded(4)
+                          .bg("#3584e426")
+                          .text_size(10)
+                          .text_color("#3584e4")
+                          .child(`@${s.machine}`),
+                      ),
+                    ),
+                )
+                .when(Boolean(s.branch), (el) =>
+                  el.child(
+                    h_flex()
+                      .gap(3)
+                      .items_center()
+                      .text_size(10.5)
+                      .text_color(S.dim)
+                      .child(svg("mods/linux/icons/git.svg").size(10).text_color(S.accent))
+                      .child(div().truncate().child(s.branch)),
+                  ),
+                ),
+            )
+            .when(s.status === "working", (el) =>
+              el.child(
+                svg("mods/linux/icons/spinner.svg")
+                  .size(11)
+                  .flex_none()
+                  .text_color(S.orange)
+                  .spin(900),
+              ),
+            )
+            .when(s.status === "blocked" || s.status === "done", (el) =>
+              el.child(
+                div()
+                  .w(7)
+                  .h(7)
+                  .flex_none()
+                  .rounded_full()
+                  .bg(statusColor(s.status, t)),
+              ),
+            )
+            .child(
+              div()
+                .px(6)
+                .h(18)
+                .flex_none()
+                .rounded_full()
+                .bg(S.pill)
+                .text_size(10.5)
+                .text_color(S.dim)
+                .flex()
+                .items_center()
+                .child(`${s.tabs?.length ?? 0}`),
+            ),
+        )
+        .when(s.active && visibleTabs.length > 0, (el) =>
+          el.child(
+            v_flex()
+              .pl(18)
+              .pr(4)
+              .gap(2)
+              .children(
+                visibleTabs.map((c) => {
+                  const lead = leadPane(allPanes, c.id);
+                  return h_flex()
+                    .id(`sb-exp-tab-${c.id}`)
+                    .h(26)
+                    .px(8)
+                    .gap(7)
+                    .items_center()
+                    .rounded(7)
+                    .cursor_pointer()
+                    .bg(c.active ? S.pill : "#00000000")
+                    .hover((st) => st.bg(S.pillHover))
+                    .on_click(() => run("tab.select", { id: c.id }))
+                    .child(programGraphic(lead?.program, 13, c.active ? S.text : S.dim))
+                    .child(
+                      div()
+                        .flex_1()
+                        .min_w(0)
+                        .truncate()
+                        .text_size(11.5)
+                        .text_color(c.active ? S.text : S.muted)
+                        .child(tabLabel(c, lead)),
+                    )
+                    .when(c.status === "working", (b) =>
+                      b.child(
+                        svg("mods/linux/icons/spinner.svg")
+                          .size(10)
+                          .text_color(S.orange)
+                          .spin(900),
+                      ),
+                    );
+                }),
+              ),
+          ),
+        );
+    };
+
+    const agentRow = (a) => {
+      const stColor = statusColor(a.status, t);
+      return h_flex()
+        .id(`sb-exp-agent-${a.address}`)
+        .w_full()
+        .p(7)
+        .gap(8)
+        .items_center()
+        .rounded(10)
+        .cursor_pointer()
+        .bg(a.focused ? S.tileActive : S.tile)
+        .border_1()
+        .border_color(
+          a.status === "blocked" ? S.red : a.focused ? S.accent : S.tileBorder,
+        )
+        .hover((st) => st.bg(S.tileHover))
+        .on_click(() => run("agent.focus", { terminal: a.address }))
+        .child(programGraphic(a.program, 17, S.text))
+        .child(
+          v_flex()
+            .flex_1()
+            .min_w(0)
+            .child(
+              div()
+                .truncate()
+                .text_size(12)
+                .font_semibold()
+                .text_color(S.text)
+                .child(a.program?.name || "Agent"),
+            )
+            .child(
+              div()
+                .truncate()
+                .text_size(10.5)
+                .text_color(S.dim)
+                .child(`${a.space_name} · 탭 ${a.tab_name}`),
+            ),
+        )
+        .child(
+          h_flex()
+            .px(6)
+            .h(18)
+            .gap(4)
+            .flex_none()
+            .items_center()
+            .rounded_full()
+            .bg(stColor + "24")
+            .text_size(10.2)
+            .font_semibold()
+            .text_color(stColor)
+            .when(a.status === "working", (el) =>
+              el.child(svg("mods/linux/icons/spinner.svg").size(9.5).spin(900)),
+            )
+            .child(STATUS_KO[a.status] || a.status),
+        );
+    };
+
+    const footBtn = (id, icon, label, active, onClick) =>
+      h_flex()
+        .id(id)
+        .flex_1()
+        .h(32)
+        .px(8)
+        .gap(6)
+        .items_center()
+        .justify_center()
+        .rounded(9)
+        .cursor_pointer()
+        .bg(active ? S.accent : S.pill)
+        .border_1()
+        .border_color(active ? S.accent : S.border)
+        .text_size(11.5)
+        .font_medium()
+        .text_color(active ? "#ffffff" : S.text)
+        .hover((st) => st.bg(active ? S.accent : S.pillHover))
+        .on_click(onClick)
+        .child(
+          svg(`mods/linux/icons/${icon}.svg`)
+            .size(13.5)
+            .text_color(active ? "#ffffff" : S.muted),
+        )
+        .child(div().truncate().child(label));
+
+    const inner = v_flex()
+      .id("ubuntu-dock")
+      .on_size_change((sz, cx) => this.onResize(sz, cx))
+      .size_full()
+      .p(8)
+      .gap(8)
+      .bg(S.dock)
+      .when(!floating, (el) => el.border_r_1().border_color(S.border))
+      .when(floating, (el) => el.rounded(16).border_1().border_color(S.border))
+      .child(
+        // Top Sidebar Header with Wide-toggle & Collapse-to-Rail buttons
+        h_flex()
+          .w_full()
+          .px(4)
+          .h(28)
+          .items_center()
+          .justify_between()
+          .child(
+            h_flex()
+              .gap(6)
+              .items_center()
+              .child(image("mods/linux/icons/ubuntu.svg").w(15).h(15))
+              .child(
+                div()
+                  .text_size(12.5)
+                  .font_bold()
+                  .text_color(S.text)
+                  .child("Ubuntu 패널"),
+              ),
+          )
+          .child(
+            h_flex()
+              .gap(4)
+              .items_center()
+              .child(
+                div()
+                  .id("sb-wide-toggle")
+                  .px(7)
+                  .h(22)
+                  .rounded(6)
+                  .bg(S.pill)
+                  .cursor_pointer()
+                  .tooltip(isWide ? "표준 너비 (264px)" : "더 넓게 확대 (328px)")
+                  .flex()
+                  .items_center()
+                  .text_size(10.5)
+                  .text_color(S.muted)
+                  .hover((st) => st.bg(S.pillHover).text_color(S.text))
+                  .on_click(() =>
+                    setSidebarWidth(isWide ? EXPANDED_WIDTH : WIDE_WIDTH),
+                  )
+                  .child(isWide ? "표준" : "넓게"),
+              )
+              .child(
+                div()
+                  .id("sb-collapse-rail")
+                  .w(24)
+                  .h(22)
+                  .rounded(6)
+                  .bg(S.pill)
+                  .cursor_pointer()
+                  .tooltip("아이콘 독으로 축소 (60px)")
+                  .flex()
+                  .items_center()
+                  .justify_center()
+                  .text_color(S.muted)
+                  .hover((st) => st.bg(S.accent).text_color("#ffffff"))
+                  .on_click(() => setSidebarWidth(RAIL_WIDTH))
+                  .child(svg("mods/linux/icons/arrow-left.svg").size(13)),
+              ),
+          ),
+      )
+      .child(
+        // Scrollable Workspaces & Agents Sections
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .w_full()
+          .gap(10)
+          .overflow_y_scrollbar()
+          .child(
+            v_flex()
+              .gap(4)
+              .child(
+                h_flex()
+                  .px(4)
+                  .items_center()
+                  .justify_between()
+                  .child(
+                    div()
+                      .text_size(10.8)
+                      .font_bold()
+                      .text_color(S.dim)
+                      .child(`스페이스 (${allSpaces.length})`),
+                  )
+                  .child(
+                    div()
+                      .id("sb-exp-add-space")
+                      .w(20)
+                      .h(20)
+                      .rounded(5)
+                      .cursor_pointer()
+                      .tooltip("새 스페이스 추가")
+                      .flex()
+                      .items_center()
+                      .justify_center()
+                      .text_color(S.muted)
+                      .hover((st) => st.bg(S.pillHover).text_color(S.text))
+                      .on_click(() => run("space.new"))
+                      .child(svg("mods/linux/icons/plus.svg").size(12)),
+                  ),
+              )
+              .children(allSpaces.map(spaceRow)),
+          )
+          .child(
+            v_flex()
+              .gap(5)
+              .pt(4)
+              .border_t_1()
+              .border_color(S.border)
+              .child(
+                h_flex()
+                  .px(4)
+                  .items_center()
+                  .justify_between()
+                  .child(
+                    div()
+                      .text_size(10.8)
+                      .font_bold()
+                      .text_color(S.dim)
+                      .child(`코딩 에이전트 (${sortedAgents.length})`),
+                  ),
+              )
+              .when(sortedAgents.length === 0, (el) =>
+                el.child(
+                  div()
+                    .px(6)
+                    .py(6)
+                    .text_size(11)
+                    .text_color(S.dim)
+                    .child("실행 중인 에이전트가 없습니다"),
+                ),
+              )
+              .children(sortedAgents.map(agentRow)),
+          ),
+      )
+      .child(
+        // Bottom 2x2 Quick Action Grid
+        v_flex()
+          .flex_none()
+          .w_full()
+          .pt(7)
+          .gap(5)
+          .border_t_1()
+          .border_color(S.border)
+          .child(
+            h_flex()
+              .gap(5)
+              .child(
+                footBtn(
+                  "sb-exp-kanban",
+                  "kanban",
+                  "칸반 보드",
+                  sidePanel === "kanban",
+                  () => toggleSidePanel("kanban"),
+                ),
+              )
+              .child(
+                footBtn(
+                  "sb-exp-files",
+                  "folder",
+                  "파일 트리",
+                  sidePanel === "files",
+                  () => toggleSidePanel("files"),
+                ),
+              ),
+          )
+          .child(
+            h_flex()
+              .gap(5)
+              .child(
+                footBtn("sb-exp-term", "terminal", "새 에이전트", false, () =>
+                  openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
+                ),
+              )
+              .child(
+                footBtn("sb-exp-apps", "grid", "앱 런처", false, () =>
+                  openOverlay({
+                    mod: "linux",
+                    kind: "dialog",
+                    width: 660,
+                    height: 460,
+                    frame: "none",
+                    props: { role: "apps" },
+                  }),
+                ),
+              ),
+          ),
+      );
+
+    return floating
+      ? div().size_full().py(6).pl(6).pr(2).child(inner)
+      : inner;
+  }
 
   render() {
+    const t = theme();
+    const S = shellPalette(t);
     const allSpaces = spaces();
     const activeSpace = allSpaces.find((s) => s.active);
     const sidePanel = activeSidePanel();
@@ -71,9 +565,29 @@ export default class Dock {
       setAgentOrder(sortedAgents.map((a) => a.address));
     }
 
+    const layoutW = sidebarWidth();
+    const curWidth = layoutW >= EXPAND_THRESHOLD || (this.measuredW && this.measuredW >= EXPAND_THRESHOLD && layoutW >= EXPAND_THRESHOLD)
+      ? Math.max(layoutW, this.measuredW || 0)
+      : this.measuredW && Math.abs(this.measuredW - layoutW) < 20
+        ? this.measuredW
+        : layoutW;
+
+    if (curWidth >= EXPAND_THRESHOLD) {
+      return this.renderExpanded(
+        S,
+        t,
+        allSpaces,
+        activeSpace,
+        sortedAgents,
+        sidePanel,
+        curWidth,
+        floating,
+      );
+    }
+
     const spaceItem = (s, idx) => {
       const meta = spaceTileMeta(s, idx);
-      const badge = statusBadge(s.status);
+      const badge = statusBadge(S, s.status);
       const dots = Math.min(3, Math.max(1, s.tabs?.length ?? 1));
       const tip = `${s.name}${s.machine ? ` (@${s.machine})` : ""}${s.branch ? ` · ${s.branch}` : ""} (${s.tabs?.length ?? 0} 탭)`;
 
@@ -96,7 +610,6 @@ export default class Dock {
           });
         })
         .child(
-          // Left running indicator (Ubuntu Dock signature orange bar / dots)
           v_flex()
             .absolute()
             .left(0)
@@ -104,9 +617,9 @@ export default class Dock {
             .items_center()
             .children(
               s.active
-                ? [div().w(3).h(20).rounded_full().bg(SHELL.orange)]
+                ? [div().w(3).h(20).rounded_full().bg(S.accent)]
                 : Array.from({ length: dots }, () =>
-                    div().w(3).h(3).rounded_full().bg("#8d8494"),
+                    div().w(3).h(3).rounded_full().bg(S.dim),
                   ),
             ),
         )
@@ -117,9 +630,9 @@ export default class Dock {
             .h(42)
             .rounded(11)
             .border_1()
-            .border_color(s.active ? "#e95420aa" : "#ffffff14")
-            .bg(s.active ? "#2f2133" : "#221a28")
-            .hover((st) => st.bg("#35283d").border_color(s.active ? SHELL.orange : "#ffffff2b"))
+            .border_color(s.active ? S.accent : S.tileBorder)
+            .bg(s.active ? S.tileActive : S.tile)
+            .hover((st) => st.bg(S.tileHover).border_color(s.active ? S.accent : S.border))
             .flex()
             .items_center()
             .justify_center()
@@ -146,7 +659,7 @@ export default class Dock {
     };
 
     const agentItem = (a) => {
-      const badge = statusBadge(a.status);
+      const badge = statusBadge(S, a.status);
       const tip = `${a.program?.name || "Agent"} — ${a.space_name} (${a.status})`;
       return h_flex()
         .id(`ub-agent-${a.address}`)
@@ -158,7 +671,7 @@ export default class Dock {
         .tooltip(tip)
         .on_click(() => run("agent.focus", { terminal: a.address }))
         .when(a.focused, (el) =>
-          el.child(div().absolute().left(0).w(3).h(14).rounded_full().bg(SHELL.orange)),
+          el.child(div().absolute().left(0).w(3).h(14).rounded_full().bg(S.accent)),
         )
         .child(
           div()
@@ -169,31 +682,32 @@ export default class Dock {
             .border_1()
             .border_color(
               a.status === "blocked"
-                ? "#f6615199"
+                ? S.red
                 : a.focused
-                  ? "#e9542088"
-                  : "#ffffff12",
+                  ? S.accent
+                  : S.tileBorder,
             )
-            .bg(a.focused ? "#2e2233" : "#211927")
-            .hover((st) => st.bg("#33273b"))
+            .bg(a.focused ? S.tileActive : S.tile)
+            .hover((st) => st.bg(S.tileHover))
             .flex()
             .items_center()
             .justify_center()
-            .child(programGraphic(a.program, 19, "#f5f3f4"))
+            .child(programGraphic(a.program, 19, S.text))
             .when(Boolean(badge), (el) => el.child(badge)),
         );
     };
 
     const inner = v_flex()
       .id("ubuntu-dock")
+      .on_size_change((sz, cx) => this.onResize(sz, cx))
       .size_full()
-      .py(8)
+      .py(7)
       .px(4)
       .items_center()
       .justify_between()
-      .bg(SHELL.dock)
-      .when(!floating, (el) => el.border_r_1().border_color(SHELL.border))
-      .when(floating, (el) => el.rounded(16).border_1().border_color("#46384d"))
+      .bg(S.dock)
+      .when(!floating, (el) => el.border_r_1().border_color(S.border))
+      .when(floating, (el) => el.rounded(16).border_1().border_color(S.border))
       .child(
         v_flex()
           .flex_1()
@@ -202,6 +716,24 @@ export default class Dock {
           .gap(6)
           .items_center()
           .overflow_y_scrollbar()
+          .child(
+            // Expand Sidebar Button right at top of the rail
+            div()
+              .id("ub-expand-sidebar")
+              .w(40)
+              .h(26)
+              .rounded(8)
+              .bg(S.pill)
+              .cursor_pointer()
+              .tooltip("사이드바 확대 (264px · 우측 경계 드래그 가능)")
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_color(S.muted)
+              .hover((s) => s.bg(S.accent).text_color("#ffffff"))
+              .on_click(() => toggleSidebarExpand())
+              .child(svg("mods/linux/icons/arrow-right.svg").size(14)),
+          )
           .children(allSpaces.map(spaceItem))
           .child(
             div()
@@ -214,43 +746,71 @@ export default class Dock {
               .justify_center()
               .cursor_pointer()
               .tooltip("새 스페이스 만들기 (Ctrl+Shift+N)")
-              .text_color(SHELL.dim)
-              .hover((s) => s.bg(SHELL.pillHover).text_color(SHELL.text))
+              .text_color(S.dim)
+              .hover((s) => s.bg(S.pillHover).text_color(S.text))
               .on_click(() => run("space.new"))
               .child(svg("mods/linux/icons/plus.svg").size(13)),
           )
           .when(sortedAgents.length > 0, (el) =>
             el
-              .child(div().w(28).h(1).my(2).bg(SHELL.border))
+              .child(div().w(28).h(1).my(2).bg(S.border))
               .children(sortedAgents.map(agentItem)),
           ),
       )
       .child(
-        // Bottom Pinned Ubuntu Launcher Tiles: Terminal/Agent+, Nautilus Files, 9-Dot App Grid
+        // Bottom Pinned Launcher Tiles: Kanban, Terminal/Agent+, Nautilus Files, 9-Dot App Grid
         v_flex()
           .flex_none()
           .w_full()
-          .pt(7)
-          .gap(6)
+          .pt(6)
+          .gap(5)
           .items_center()
           .border_t_1()
-          .border_color(SHELL.border)
+          .border_color(S.border)
+          .child(
+            div()
+              .id("ub-launch-kanban")
+              .w(40)
+              .h(38)
+              .rounded(11)
+              .border_1()
+              .border_color(sidePanel === "kanban" ? S.accent : S.tileBorder)
+              .bg(sidePanel === "kanban" ? S.orangeSoft : S.tile)
+              .cursor_pointer()
+              .tooltip("칸반 보드 열기 (우클릭: 전체 탭으로 열기)")
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_color(sidePanel === "kanban" ? S.accent : S.text)
+              .hover((s) => s.bg(S.tileHover).border_color(S.accent))
+              .on_click(() => toggleSidePanel("kanban"))
+              .on_mouse_down("right", (_e, cx) => {
+                cx.stop_propagation();
+                run("tab.new", {
+                  space: activeSpace?.id,
+                  name: "Kanban Board",
+                  mod: "linux",
+                  props: { role: "kanban" },
+                });
+              })
+              .child(svg("mods/linux/icons/kanban.svg").size(17)),
+          )
           .child(
             div()
               .id("ub-launch-term")
               .w(40)
-              .h(40)
+              .h(38)
               .rounded(11)
               .border_1()
-              .border_color("#ffffff16")
-              .bg("#251e2b")
+              .border_color(S.tileBorder)
+              .bg(S.tile)
               .cursor_pointer()
               .tooltip("새 터미널 / 코딩 에이전트 실행 (우클릭: 즉시 셸 열기)")
               .flex()
               .items_center()
               .justify_center()
-              .text_color(SHELL.text)
-              .hover((s) => s.bg("#362b3e").border_color(SHELL.orange))
+              .text_color(S.text)
+              .hover((s) => s.bg(S.tileHover).border_color(S.accent))
               .on_click(() =>
                 openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
               )
@@ -258,47 +818,47 @@ export default class Dock {
                 cx.stop_propagation();
                 run("tab.new", { space: activeSpace?.id });
               })
-              .child(svg("mods/linux/icons/terminal.svg").size(18)),
+              .child(svg("mods/linux/icons/terminal.svg").size(17)),
           )
           .child(
             div()
               .id("ub-launch-files")
               .w(40)
-              .h(40)
+              .h(38)
               .rounded(11)
               .border_1()
-              .border_color(sidePanel === "files" ? SHELL.orange : "#ffffff16")
-              .bg(sidePanel === "files" ? "#e9542030" : "#251e2b")
+              .border_color(sidePanel === "files" ? S.accent : S.tileBorder)
+              .bg(sidePanel === "files" ? S.orangeSoft : S.tile)
               .cursor_pointer()
               .tooltip("Nautilus 파일 탐색기 패널")
               .flex()
               .items_center()
               .justify_center()
-              .text_color(sidePanel === "files" ? SHELL.orange : "#f3a07f")
-              .hover((s) => s.bg("#362b3e").text_color("#ffffff"))
+              .text_color(sidePanel === "files" ? S.accent : "#e97448")
+              .hover((s) => s.bg(S.tileHover))
               .on_click(() => toggleSidePanel("files"))
-              .child(svg("mods/linux/icons/folder.svg").size(18)),
+              .child(svg("mods/linux/icons/folder.svg").size(17)),
           )
           .child(
             div()
               .id("ub-app-grid")
               .w(42)
-              .h(42)
+              .h(40)
               .rounded(12)
-              .bg(SHELL.pill)
+              .bg(S.pill)
               .cursor_pointer()
-              .tooltip("Show Apps — 리눅스 도구 및 에이전트 런처")
+              .tooltip("Show Apps — 리눅스 도구·칸반·에이전트 런처")
               .flex()
               .items_center()
               .justify_center()
-              .text_color(SHELL.text)
-              .hover((s) => s.bg(SHELL.orange).text_color("#ffffff"))
+              .text_color(S.text)
+              .hover((s) => s.bg(S.accent).text_color("#ffffff"))
               .on_click(() =>
                 openOverlay({
                   mod: "linux",
                   kind: "dialog",
-                  width: 640,
-                  height: 440,
+                  width: 660,
+                  height: 460,
                   frame: "none",
                   props: { role: "apps" },
                 }),

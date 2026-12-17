@@ -28,7 +28,11 @@ if ($Uninstall) {
     }
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $AppHome "mods\linux")
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $AppHome "layouts\linux.json"), (Join-Path $AppHome "layouts\linux.svg")
-    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $AppHome "themes\ubuntu-yaru.json"), (Join-Path $AppHome "themes\ubuntu-yaru-light.json")
+    Remove-Item -Force -ErrorAction SilentlyContinue `
+        (Join-Path $AppHome "themes\ubuntu-yaru.json"), `
+        (Join-Path $AppHome "themes\ubuntu-yaru-dark-slate.json"), `
+        (Join-Path $AppHome "themes\ubuntu-yaru-light.json"), `
+        (Join-Path $AppHome "themes\gnome-adwaita-light.json")
     Write-Host "Uninstalled."
     exit 0
 }
@@ -45,8 +49,7 @@ Copy-Item -Force (Join-Path $ScriptDir "mods\linux\*.js") (Join-Path $AppHome "m
 Copy-Item -Force (Join-Path $ScriptDir "mods\linux\icons\*.svg") (Join-Path $AppHome "mods\linux\icons\")
 Copy-Item -Force (Join-Path $ScriptDir "mods\linux\fonts\*") (Join-Path $AppHome "mods\linux\fonts\")
 
-Copy-Item -Force (Join-Path $ScriptDir "themes\ubuntu-yaru.json") (Join-Path $AppHome "themes\ubuntu-yaru.json")
-Copy-Item -Force (Join-Path $ScriptDir "themes\ubuntu-yaru-light.json") (Join-Path $AppHome "themes\ubuntu-yaru-light.json")
+Copy-Item -Force (Join-Path $ScriptDir "themes\*.json") (Join-Path $AppHome "themes\")
 Copy-Item -Force (Join-Path $ScriptDir "layouts\linux.svg") (Join-Path $AppHome "layouts\linux.svg")
 Copy-Item -Force (Join-Path $ScriptDir "layouts\linux.json") (Join-Path $AppHome "layouts\linux.json")
 
