@@ -612,6 +612,15 @@ export default class TopBar {
               )
               .child(
                 drawerChip(
+                  "gn-toggle-ssh",
+                  "server",
+                  "SSH & 원격 머신 패널 토글 (우클릭: 머신 추가 마법사)",
+                  "ssh",
+                  () => run("mod.open", { name: "machine-add" }),
+                ),
+              )
+              .child(
+                drawerChip(
                   "gn-toggle-files",
                   "folder",
                   "Nautilus 파일 패널 토글",

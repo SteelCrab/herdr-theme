@@ -1,4 +1,4 @@
-# Herdr Ubuntu GNOME Theme (`herdr-app-theme`)
+# Ubuntu GNOME 테마
 
 **Herdr App**을 **Ubuntu GNOME (Yaru Dark · Canonical Aubergine · Ubuntu Orange `#e95420`)** 데스크톱 환경으로 구성하는 멀티 플랫폼 레이아웃·모드·컬러 테마 패키지입니다.
 
@@ -9,31 +9,17 @@
 
 ---
 
-## 다른 머신에 설치하는 3가지 방법
+## 설치
 
-### 1) Linux / macOS (원클릭 스크립트)
+저장소 루트에서 실행합니다.
 
 ```bash
-git clone https://github.com/SteelCrab/herdr-app-theme.git
-cd herdr-app-theme
-./install.sh
+gh repo clone SteelCrab/herdr-theme ~/herdr-theme
+cd ~/herdr-theme
+./install.sh ubuntu          # Windows: powershell -ExecutionPolicy Bypass -File .\install.ps1 ubuntu
 ```
 
-> Private 저장소이므로 `gh repo clone SteelCrab/herdr-app-theme` 또는 SSH(`git@github.com:SteelCrab/herdr-app-theme.git`)를 사용해도 됩니다.
-
-### 2) Windows (PowerShell)
-
-```powershell
-git clone https://github.com/SteelCrab/herdr-app-theme.git
-cd herdr-app-theme
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-### 3) Herdr 안의 코딩 에이전트에게 맡기기
-
-다른 머신의 Herdr 터미널에서 Claude Code / Antigravity / Codex 등을 열고 아래처럼 요청하면 [`RECIPE.md`](RECIPE.md) 규격에 맞춰 자동 설치합니다.
-
-> `"SteelCrab/herdr-app-theme 클론해서 Herdr 레이아웃으로 설치해줘"`
+Herdr 안의 코딩 에이전트에게 맡겨도 됩니다. 예: `"SteelCrab/herdr-theme 클론해서 app/ubuntu 테마를 설치해줘"`. 에이전트는 [`RECIPE.md`](RECIPE.md)를 보고 설치합니다.
 
 ---
 
@@ -44,6 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **레이아웃** | `layouts/linux.json`, `layouts/linux.svg` | `Ubuntu GNOME` 데스크톱 레이아웃 (사이드바 드래그 리사이즈·칸반 패널 포함) |
 | **어두운·밝은 테마 4종** | `themes/*.json` | **어두운 테마**(`ubuntu-yaru`, `ubuntu-yaru-dark-slate`) & **밝은 테마**(`ubuntu-yaru-light`, `gnome-adwaita-light`) |
 | **칸반 보드** | `mods/linux/kanban.js` | 4열 칸반(`할 일`·`진행 중`·`검토`·`완료`), 우선순위, 스페이스 필터, 카드에서 코딩 에이전트 즉시 실행, 사이드 패널/전체 탭/분할 창 지원 |
+| **SSH & 머신 허브** | `mods/linux/ssh.js`, `mods/linux/ssh-utils.js` | `user@host [-p 2222] [-i ~/key]` 빠른 접속(새 탭·우측 분할), 북마크, `~/.ssh/config` 호스트 목록, Herdr 원격 머신 페어링(`hc machine add`)과 머신별 스페이스 이동·생성. 오른쪽 서랍, 확대 사이드바의 `머신 · SSH` 섹션, 독 타일에서 엽니다 |
 | **사이드바 확대 & 독** | `mods/linux/dock.js` | `60px` 아이콘 독 ↔ `264px`/`328px` 상세 사이드바 원클릭 확대·축소 및 마우스 경계 드래그 리사이즈 (`58px`~`420px`) |
 | **GNOME Top Bar** | `mods/linux/topbar.js` | 사이드바 확대 버튼, 워크스페이스 점, 중앙 시계·알림, CPU/RAM, 칸반/파일/Git 토글, `☀/🌙` 테마 토글, Quick Settings |
 | **GTK4 탭 & 헤더바** | `mods/linux/tabbar.js`, `mods/linux/headerbar.js` | Adwaita 탭 스트립(최소화 탭 복원 지원) 및 Yaru 원형 창 컨트롤 헤더바 |
@@ -64,9 +51,6 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 ## 업데이트 및 제거
 
 ```bash
-# 업데이트
-git pull && ./install.sh
-
-# 제거 (기존 main 레이아웃으로 복귀 후 파일 삭제)
-./install.sh --uninstall
+git pull && ./install.sh ubuntu
+./install.sh ubuntu --uninstall   # 쓰는 중이면 main 레이아웃으로 돌아간 뒤 파일을 지웁니다
 ```

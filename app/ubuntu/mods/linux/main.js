@@ -5,6 +5,7 @@ import Dock from "./dock.js";
 import TabBar from "./tabbar.js";
 import HeaderBar from "./headerbar.js";
 import KanbanBoard from "./kanban.js";
+import SshMachineHub from "./ssh.js";
 import {
   QuickSettingsOverlay,
   CalendarCenterOverlay,
@@ -19,6 +20,7 @@ const ROLES = {
   tabbar: TabBar,
   headerbar: HeaderBar,
   kanban: KanbanBoard,
+  ssh: SshMachineHub,
   quick: QuickSettingsOverlay,
   calendar: CalendarCenterOverlay,
   activities: ActivitiesOverlay,

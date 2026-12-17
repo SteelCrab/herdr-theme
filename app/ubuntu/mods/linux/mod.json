@@ -3,6 +3,13 @@
   "title": "Ubuntu GNOME Desktop",
   "palette": [
     {
+      "title": "Ubuntu GNOME: SSH & Machine Connection Hub (SSH · 머신 연결)",
+      "command": "mod.open",
+      "args": { "name": "machine-add" },
+      "group": "Ubuntu",
+      "words": "ssh machine remote server connect 머신 원격 서버 연결"
+    },
+    {
       "title": "Ubuntu GNOME: Open Kanban Board Tab (칸반 보드)",
       "command": "tab.new",
       "args": {

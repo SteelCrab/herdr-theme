@@ -1045,6 +1045,23 @@ export class AppGridOverlay {
                   }),
               ),
             )
+            .child(
+              tile(
+                "app-ssh-hub",
+                svg("mods/linux/icons/server.svg").size(22).text_color("#3584e4"),
+                "SSH & Machines",
+                "SSH 접속 · 원격 머신 연결",
+                () =>
+                  openOverlay({
+                    mod: "linux",
+                    kind: "dialog",
+                    width: 590,
+                    height: 510,
+                    frame: "none",
+                    props: { role: "ssh" },
+                  }),
+              ),
+            )
             .children(
               installedAgents.map((ag) =>
                 tile(

@@ -210,6 +210,14 @@
                           }
                         },
                         {
+                          "id": "ssh",
+                          "type": "block",
+                          "content": {
+                            "mod": "linux",
+                            "props": { "role": "ssh", "drawer": true }
+                          }
+                        },
+                        {
                           "id": "files",
                           "type": "block",
                           "content": {
