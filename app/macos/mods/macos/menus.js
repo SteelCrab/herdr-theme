@@ -9,6 +9,7 @@ import {
   toggleSidePanel,
 } from "./helpers.js";
 import { PICKER_H, PICKER_W } from "./iconpicker.js";
+import { REMOTE_H, REMOTE_W } from "./remote.js";
 
 export const SEP = "sep";
 const MENU_W = 260;
@@ -38,6 +39,7 @@ export const OPEN = {
   about: () => openRole("about", { kind: "dialog", width: 560, height: 330 }),
   spotlight: () => openRole("spotlight", { kind: "dialog", width: 640, height: 430 }),
   mission: () => openRole("mission", { kind: "dialog", width: 0.92, height: 0.88 }),
+  remote: () => openRole("remote", { kind: "dialog", width: REMOTE_W, height: REMOTE_H }),
   launchpad: () => openRole("launchpad", { kind: "dialog", width: 0.82, height: 0.78 }),
   control: () => openRole("control", { kind: "popup", width: 330, height: 384, at: { x: 100000, y: 30 } }),
   notifications: () =>
@@ -93,6 +95,8 @@ export function menuItems(menu, ctx = {}) {
         act("새로운 탭", "tab.new", space ? { space: space.id } : undefined, { key: "tab.new" }),
         act("새로운 스페이스", "space.new"),
         fn("새로운 에이전트…", OPEN.newMenu),
+        fn("새로운 원격 연결…", OPEN.remote),
+        act("머신 추가…", "mod.open", { name: "machine-add" }, { key: "" }),
         SEP,
         act("오른쪽으로 분할", "pane.split", { direction: "right", pane }, { key: "pane.split:right", disabled: !pane }),
         act("아래로 분할", "pane.split", { direction: "down", pane }, { key: "pane.split:down", disabled: !pane }),
@@ -131,7 +135,7 @@ export function menuItems(menu, ctx = {}) {
         act("다음 탭", "tab.next"),
         act("이전 탭", "tab.prev"),
         fn("Mission Control", OPEN.mission),
-        fn("스페이스 아이콘 변경…", () => OPEN.spaceIcon(spaces().find((s) => s.active)?.id)),
+        fn("스페이스 아이콘·색상 변경…", () => OPEN.spaceIcon(spaces().find((s) => s.active)?.id)),
         SEP,
         ...list.map((s) => act(s.name, "space.select", { id: s.id }, { checked: s.active, key: "" })),
       ];
@@ -142,7 +146,7 @@ export function menuItems(menu, ctx = {}) {
       if (!s) return [];
       const at = ctx.bounds ? { bounds: ctx.bounds } : null;
       return [
-        fn("아이콘 변경…", () => OPEN.spaceIcon(s.id, at, ctx.edge)),
+        fn("아이콘·색상 변경…", () => OPEN.spaceIcon(s.id, at, ctx.edge)),
         SEP,
         act("열기", "space.select", { id: s.id }, { checked: s.active, key: "" }),
         act("새 탭", "tab.new", { space: s.id }, { key: "" }),

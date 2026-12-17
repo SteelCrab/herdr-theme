@@ -273,6 +273,7 @@ export class SpotlightOverlay {
       ["새로운 스페이스", "plus", ["#8e8e93", "#636366"], () => run("space.new")],
       ["Mission Control", "mission", ["#7d7aff", "#4b48d6"], OPEN.mission],
       ["Launchpad", "grid", ["#9ea4b0", "#5f6672"], OPEN.launchpad],
+      ["새로운 원격 연결 (SSH · 머신)", "remote", ["#64d2ff", "#1f8fa8"], OPEN.remote],
       ["Finder 패널", "folder", ["#6ac4ff", "#1a7cf5"], () => toggleSidePanel("files")],
       ["Git 변경사항", "git", ["#ff9f0a", "#e8590c"], () => toggleSidePanel("changes")],
       ["다크 모드 전환", "moon", ["#5e5ce6", "#3634a3"], () => setAppearance(!isDark())],
@@ -829,6 +830,7 @@ export class LaunchpadOverlay {
       ["Git 변경사항", (s) => appPlate(s, "#ffb340", "#e8590c", "git"), () => toggleSidePanel("changes")],
       ["Mission Control", (s) => appPlate(s, "#7d7aff", "#4b48d6", "mission"), OPEN.mission],
       ["Spotlight", (s) => appPlate(s, "#8e8e93", "#48484a", "search"), OPEN.spotlight],
+      ["원격 연결", (s) => appPlate(s, "#64d2ff", "#1f8fa8", "remote"), OPEN.remote],
       ["활성 상태 보기", (s) => appPlate(s, "#30d158", "#1f9d43", "monitor"), openSystemMonitor],
       ["시스템 설정", (s) => appPlate(s, "#a1a1a6", "#636366", "gear", 0.58), () => run("app.settings")],
       ["명령 팔레트", (s) => appPlate(s, "#5e5ce6", "#3634a3", "command"), () => run("app.palette")],
@@ -1046,7 +1048,7 @@ export class MissionControlOverlay {
                 .flex()
                 .items_center()
                 .justify_center()
-                .tooltip("스페이스 아이콘 바꾸기")
+                .tooltip("아이콘과 색상 바꾸기")
                 .hover((st) => st.bg("#ffffff66"))
                 .on_mouse_down("left", (e, cx) => {
                   cx.stop_propagation();

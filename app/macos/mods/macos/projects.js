@@ -28,6 +28,11 @@ const MARKERS = [
   ["CMakeLists.txt", "cmake"],
   ["flake.nix", "nix"],
   ["Dockerfile", "docker"],
+  ["Containerfile", "podman"],
+  ["compose.yaml", "docker"],
+  ["compose.yml", "docker"],
+  ["docker-compose.yml", "docker"],
+  ["docker-compose.yaml", "docker"],
   ["Makefile", "make"],
 ];
 
@@ -43,6 +48,7 @@ export const SPACE_ICONS = [
   { id: "code", label: "코드" },
   { id: "git", label: "Git" },
   { id: "server", label: "서버" },
+  { id: "container", label: "컨테이너" },
   { id: "globe", label: "웹" },
   { id: "database", label: "데이터" },
   { id: "book", label: "문서" },

@@ -8,7 +8,9 @@ import {
   openOverlay,
   readTextFile,
   run,
+  setShared,
   settings,
+  shared,
   spaces,
   theme,
   writeTextFile,
@@ -212,17 +214,48 @@ export function dockShown() {
   return Boolean(d && !d.hidden);
 }
 
-// Space tiles get a color from their name, like app icons.
-const TILE_COLORS = [
-  ["#5ac8fa", "#007aff"],
-  ["#ff9f0a", "#ff6b00"],
-  ["#bf5af2", "#7d3cc8"],
-  ["#30d158", "#1f9d43"],
-  ["#ff6482", "#e5304f"],
-  ["#64d2ff", "#1c8adb"],
-  ["#ffd60a", "#e0a800"],
-  ["#a2845e", "#7a5c3a"],
+// Space tile colors, [light, deep] like app icons. The first eight are handed
+// out by name (AUTO_COLORS); a space can also pick any of them (icon picker).
+const SPACE_COLOR_LIST = [
+  { id: "blue", label: "파랑", tile: ["#5ac8fa", "#007aff"] },
+  { id: "orange", label: "주황", tile: ["#ff9f0a", "#ff6b00"] },
+  { id: "purple", label: "보라", tile: ["#bf5af2", "#7d3cc8"] },
+  { id: "green", label: "초록", tile: ["#30d158", "#1f9d43"] },
+  { id: "pink", label: "분홍", tile: ["#ff6482", "#e5304f"] },
+  { id: "sky", label: "하늘", tile: ["#64d2ff", "#1c8adb"] },
+  { id: "yellow", label: "노랑", tile: ["#ffd60a", "#e0a800"] },
+  { id: "brown", label: "갈색", tile: ["#a2845e", "#7a5c3a"] },
+  { id: "red", label: "빨강", tile: ["#ff6961", "#d70015"] },
+  { id: "indigo", label: "남색", tile: ["#7d7aff", "#3634a3"] },
+  { id: "teal", label: "청록", tile: ["#66d4cf", "#0c8a83"] },
+  { id: "graphite", label: "회색", tile: ["#8e8e93", "#48484a"] },
 ];
+const AUTO_COLORS = 8;
+// The order the picker shows them in: around the color wheel, then neutrals.
+export const SPACE_COLORS = ["red", "orange", "yellow", "green", "teal", "sky", "blue", "indigo", "purple", "pink", "brown", "graphite"]
+  .map((id) => SPACE_COLOR_LIST.find((c) => c.id === id));
+
+const COLOR_PICKS_KEY = "macos.space.colors";
+
+function colorPicks() {
+  const raw = shared(COLOR_PICKS_KEY);
+  return raw && typeof raw === "object" ? raw : {};
+}
+
+// The color a space picked, or null when it takes one by name.
+export function pickedColor(spaceId) {
+  const id = colorPicks()[spaceId];
+  return SPACE_COLOR_LIST.some((c) => c.id === id) ? id : null;
+}
+
+// "auto" (or null) gives the space back its color by name.
+export function setSpaceColor(spaceId, id) {
+  if (checking() || !spaceId) return;
+  const picks = { ...colorPicks() };
+  if (!id || id === "auto") delete picks[spaceId];
+  else picks[spaceId] = id;
+  setShared(COLOR_PICKS_KEY, picks);
+}
 
 function nameHash(name) {
   const raw = (name ?? "").trim();
@@ -231,13 +264,25 @@ function nameHash(name) {
   return hash;
 }
 
-// Up to eight spaces never share a color: in space order, a space whose
-// color is taken gets the next free one. The icon comes from `spaceIcon`.
-export function spaceTile(space) {
-  const n = TILE_COLORS.length;
+// A space's tile colors: the one it picked, else one by name. Up to eight
+// spaces never share a by-name color: in space order, a space whose color is
+// taken (by an earlier space or by any pick) gets the next free one. With
+// `auto`, the space's own pick is ignored (the picker's "자동" swatch).
+// The icon comes from `spaceIcon`.
+export function spaceTile(space, { auto = false } = {}) {
+  const picks = colorPicks();
+  const own = !auto && SPACE_COLOR_LIST.find((c) => c.id === picks[space?.id]);
+  if (own) return { from: own.tile[0], to: own.tile[1] };
+  const n = AUTO_COLORS;
+  const picked = (s) => s.id !== space?.id && SPACE_COLOR_LIST.some((c) => c.id === picks[s.id]);
   const used = new Set();
+  for (const s of spaces()) {
+    const i = picked(s) ? SPACE_COLOR_LIST.findIndex((c) => c.id === picks[s.id]) : -1;
+    if (i >= 0 && i < n) used.add(i);
+  }
   let pick = nameHash(space?.name) % n;
   for (const s of spaces()) {
+    if (picked(s)) continue;
     let i = nameHash(s.name) % n;
     for (let k = 0; k < n && used.has(i); k++) i = (i + 1) % n;
     used.add(i);
@@ -246,7 +291,7 @@ export function spaceTile(space) {
       break;
     }
   }
-  const [from, to] = TILE_COLORS[pick];
+  const [from, to] = SPACE_COLOR_LIST[pick].tile;
   return { from, to };
 }
 

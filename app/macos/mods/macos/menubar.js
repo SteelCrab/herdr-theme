@@ -18,6 +18,7 @@ const COMMANDS = {
   spotlight: () => OPEN.spotlight(),
   launchpad: () => OPEN.launchpad(),
   mission: () => OPEN.mission(),
+  remote: () => OPEN.remote(),
   control: () => OPEN.control(),
   notifications: () => OPEN.notifications(),
   about: () => OPEN.about(),

@@ -181,7 +181,7 @@ export default class Dock {
 
     const spaceItem = (s) => {
       const meta = spaceTile(s);
-      const tip = `${s.name}${s.machine ? ` @${s.machine}` : ""}${s.branch ? ` · ${s.branch}` : ""} — 탭 ${s.tabs?.length ?? 0}개${s.status ? ` · ${statusWord(s.status)}` : ""} (우클릭: 아이콘 변경·메뉴)`;
+      const tip = `${s.name}${s.machine ? ` @${s.machine}` : ""}${s.branch ? ` · ${s.branch}` : ""} — 탭 ${s.tabs?.length ?? 0}개${s.status ? ` · ${statusWord(s.status)}` : ""} (우클릭: 아이콘·색상 변경, 메뉴)`;
       const blockedHere = agents().filter((a) => a.space === s.id && a.status === "blocked").length;
       return icon(
         `space:${s.id}`,
@@ -205,7 +205,7 @@ export default class Dock {
           activeDot: s.active,
           status: s.status,
           count: blockedHere,
-          // macOS-style Dock menu, with 아이콘 변경… first. Its height must be
+          // macOS-style Dock menu, with 아이콘·색상 변경… first. Its height must be
           // known to sit above the Dock, so the git check runs before it opens.
           menu: (e, cx) => {
             const edge = vertical ? "left" : "bottom";
@@ -271,6 +271,17 @@ export default class Dock {
       ),
       icon("mission", "Mission Control", plate("#7d7aff", "#4b48d6", "mission"), () =>
         OPEN.mission(),
+      ),
+      icon(
+        "remote",
+        "원격 연결 — SSH · 머신 (우클릭: 머신 추가)",
+        plate("#64d2ff", "#1f8fa8", "remote"),
+        () => OPEN.remote(),
+        {
+          running: allSpaces.some((s) => s.machine),
+          activeDot: Boolean(active?.machine),
+          menu: () => run("mod.open", { name: "machine-add" }),
+        },
       ),
       sep(),
       ...allSpaces.map(spaceItem),

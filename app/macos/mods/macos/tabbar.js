@@ -221,7 +221,7 @@ export default class TabBar {
               .flex()
               .items_center()
               .justify_center()
-              .tooltip("스페이스 아이콘 바꾸기")
+              .tooltip("아이콘과 색상 바꾸기")
               .hover((s) => s.opacity(0.8))
               .on_mouse_down("left", (e, cx) => {
                 cx.stop_propagation();
