@@ -1,0 +1,42 @@
+id = "lavender-dusk"
+name = "Lavender Dusk"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Agent board, dev layout, and sidebar metadata for the Lavender Dusk theme"
+platforms = ["macos", "linux"]
+
+# 서버가 시작되면 사이드바 메타데이터를 채운다.
+[[startup]]
+command = ["python3", "meta.py"]
+
+# 에이전트 상태가 바뀌면 $since 와 $changes 를 갱신한다.
+[[events]]
+on = "pane.agent_status_changed"
+command = ["python3", "meta.py"]
+
+# 워크스페이스로 이동하면 $changes 를 갱신한다.
+[[events]]
+on = "workspace.focused"
+command = ["python3", "meta.py"]
+
+# 에이전트 보드 (팝업 대시보드)
+[[panes]]
+id = "board"
+title = "Agent Board"
+placement = "popup"
+width = "92%"
+height = "88%"
+command = ["python3", "board.py"]
+
+[[actions]]
+id = "open-board"
+title = "Open agent board"
+contexts = ["workspace"]
+command = ["sh", "-c", "exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin lavender-dusk --entrypoint board"]
+
+# 개발 레이아웃 (에이전트 | shell / git)
+[[actions]]
+id = "dev-layout"
+title = "Dev layout"
+contexts = ["workspace"]
+command = ["sh", "layout.sh"]
