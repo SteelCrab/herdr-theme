@@ -176,12 +176,56 @@ export function selectOrOpenMachine(machineName) {
   }
 }
 
+// `hc machine <subcmd> <target>` in a tab on this computer, for what needs a
+// person (a password, a new host key, installing herdr-core there). It runs
+// through sh so the tab stays open on the outcome: Herdr closes a terminal
+// whose program exits. hc may be missing from the app's PATH (~/.local/bin).
+export const MACHINE_SCRIPT = [
+  'HC=$(command -v hc || echo "$HOME/.local/bin/hc")',
+  '"$HC" machine "$@"',
+  "s=$?",
+  "echo",
+  'if [ "$s" -eq 0 ]; then echo "끝났습니다. 이 탭은 닫아도 됩니다."; else echo "실패했습니다 (종료 코드 $s). 위의 메시지를 확인하세요."; fi',
+  'printf "Enter를 누르면 탭을 닫습니다. "',
+  "read _",
+].join("\n");
+
 export function runInteractiveMachineCmd(subcmd, target) {
-  const activeSpace = spaces().find((s) => s.active);
+  const all = spaces();
   const label = `hc machine ${subcmd} ${target}`;
-  run("tab.new", {
-    space: activeSpace?.id,
-    name: label.slice(0, 28),
-    argv: ["hc", "machine", subcmd, target],
-  });
+  const argv = ["sh", "-c", MACHINE_SCRIPT, "sh", subcmd, target];
+  // On this computer: a tab in a space on another machine would run there.
+  const local = all.find((s) => !s.machine && s.active) ?? all.find((s) => !s.machine);
+  if (local) run("tab.new", { space: local.id, name: label.slice(0, 28), argv });
+  else run("space.new", { machine: "", name: label.slice(0, 28), argv });
+}
+
+// `hc machine add <target> --json`, optionally `--install` (copy herdr-core
+// there without asking; that can take minutes). Returns null when it was
+// added, else hc's error: { kind, message, hint }.
+export async function addMachine(target, { install = false } = {}) {
+  const args = ["machine", "add", target, "--json", ...(install ? ["--install"] : [])];
+  const r = await exec("sh", ["-c", 'HC=$(command -v hc || echo "$HOME/.local/bin/hc"); exec "$HC" "$@"', "sh", ...args], {
+    timeout: install ? 600000 : 120000,
+  }).catch((e) => ({ code: 1, stdout: "", stderr: String(e?.message ?? e) }));
+  if (r.code === 0) return null;
+  try {
+    const parsed = JSON.parse(r.stdout || r.stderr);
+    if (parsed?.error) return parsed.error;
+  } catch {}
+  return { kind: "other", message: (r.stderr || r.stdout || "").trim() };
+}
+
+// What a failed add means, and whether the sheet can fix it itself
+// (`install`) or a person has to answer in a terminal (`tty`).
+export function addFailure(err) {
+  const kind = err?.kind ?? "other";
+  const text = `${err?.message ?? ""} ${err?.hint ?? ""}`;
+  if (kind === "hc_missing") return { title: "그 머신에 herdr-core가 없습니다.", install: true, tty: true };
+  if (kind === "incompatible") return { title: "그 머신의 herdr-core 버전이 맞지 않습니다.", install: true, tty: true };
+  if (kind === "host_key" || /host key/i.test(text)) return { title: "처음 보는 호스트 키입니다. 터미널에서 확인해 주세요.", tty: true };
+  if (kind === "login_needed" || kind === "auth_failed" || /password|passphrase|permission denied|login/i.test(text))
+    return { title: "로그인(비밀번호나 키)이 필요합니다. 터미널에서 진행해 주세요.", tty: true };
+  if (kind === "unreachable") return { title: "그 머신에 연결할 수 없습니다.", tty: true };
+  return { title: "머신으로 추가하지 못했습니다.", tty: true };
 }

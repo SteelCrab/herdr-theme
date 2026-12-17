@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { checking, closeOverlay, focused, hc, machines, props, run, spaces, theme } from "herdr";
+import { checking, closeOverlay, focused, machines, props, run, spaces, theme } from "herdr";
 import { ICON, glass, isDark } from "./helpers.js";
 import {
   loadCoreMachines,
@@ -9,6 +9,8 @@ import {
   parseSshSpec,
   readSshBookmarks,
   runInteractiveMachineCmd,
+  addMachine,
+  addFailure,
   saveSshBookmarks,
   selectOrOpenMachine,
 } from "./ssh-utils.js";
@@ -41,7 +43,7 @@ export default class RemoteConnection {
   init(_p, cx) {
     this.hosts = null; // null while ~/.ssh/config loads
     this.core = []; // `hc machine ls`
-    this.pair = {}; // target -> { state: "adding" | "needs_tty", msg }
+    this.pair = {}; // target -> { state: "adding" | "installing" | "added" | "failed", ... }
     this.input = InputState.new({ placeholder: "ssh user@host -p 22 -i ~/.ssh/key" });
     this.input.on("change", (_e, cx) => cx.notify());
     this.input.on("submit", () => this.connect("tab"));
@@ -91,27 +93,77 @@ export default class RemoteConnection {
     saveSshBookmarks([{ id: uid(), label: parsed.label, spec: parsed.raw, createdAt: Date.now() }, ...list]);
   }
 
-  // `hc machine add`; a host that needs a password or a first install gets a
-  // "터미널에서 진행" row that runs it in a tab.
-  pairMachine(target, cx) {
-    if (!target || this.pair[target]?.state === "adding") return;
-    this.pair[target] = { state: "adding" };
+  // `hc machine add`. Without herdr-core there (or with an old one) the row
+  // offers 설치하고 추가 (`--install`, here); what needs a person (a
+  // password, a new host key) goes to a terminal tab that stays open on the
+  // outcome. The row shows hc's own message and hint.
+  pairMachine(target, cx, install = false) {
+    const busy = this.pair[target]?.state;
+    if (!target || busy === "adding" || busy === "installing") return;
+    this.pair[target] = { state: install ? "installing" : "adding" };
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await hc(["machine", "add", target, "--json"]).catch((e) => ({ code: 1, stderr: String(e), stdout: "" }));
-      if (r.code === 0) {
-        delete this.pair[target];
-        this.core = await loadCoreMachines();
+      const err = await addMachine(target, { install });
+      this.core = await loadCoreMachines();
+      if (!err) {
+        const m = this.core.find((x) => x.target === target || x.name === target || x.host === target);
+        this.pair[target] = { state: "added", name: m?.name ?? target };
       } else {
-        let msg = (r.stderr || r.stdout || "인증 또는 설치가 필요합니다").trim();
-        try {
-          const parsed = JSON.parse(r.stdout || r.stderr);
-          if (parsed?.error?.message) msg = parsed.error.message;
-        } catch {}
-        this.pair[target] = { state: "needs_tty", msg };
+        this.pair[target] = { state: "failed", err, why: addFailure(err) };
       }
       cx.notify();
     });
+  }
+
+  // Under a host row: how its 머신으로 추가 went.
+  pairNote(alias, p, { t, dark, button }) {
+    if (!p) return null;
+    const box = (tint) =>
+      h_flex()
+        .mx(12)
+        .mb(8)
+        .p(8)
+        .gap(8)
+        .rounded(8)
+        .bg(tint)
+        .items_center();
+    if (p.state === "installing") {
+      return box(dark ? "#0a84ff1f" : "#007aff14")
+        .child(svg(ICON("spinner")).size(12).flex_none().text_color(t.accent).spin(900))
+        .child(div().flex_1().min_w(0).text_size(11).child("그 머신에 herdr-core를 설치하고 있습니다. 몇 분 걸릴 수 있습니다."));
+    }
+    if (p.state === "added") {
+      return box(dark ? "#30d1581f" : "#34c75914")
+        .child(div().flex_1().min_w(0).text_size(11).text_color("#30d158").child(`머신 "${p.name}"으로 추가했습니다.`))
+        .child(button(`rc-h-space-${alias}`, "새 스페이스", () => (this.done(), run("space.new", { machine: p.name }))));
+    }
+    if (p.state !== "failed") return null;
+    const red = t.blocked ?? "#ff453a";
+    return box(dark ? "#ff453a1f" : "#ff3b3014")
+      .items_start()
+      .child(
+        v_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(2)
+          .text_size(11)
+          .child(div().font_semibold().text_color(red).child(p.why.title))
+          .when(Boolean(p.err?.message), (el) => el.child(div().text_color(t.foreground).child(p.err.message)))
+          .when(Boolean(p.err?.hint), (el) => el.child(div().text_color(t.dim).child(p.err.hint))),
+      )
+      .child(
+        v_flex()
+          .flex_none()
+          .gap(4)
+          .items_end()
+          .when(Boolean(p.why.install), (el) =>
+            el.child(button(`rc-h-install-${alias}`, "설치하고 추가", (_e, cx) => this.pairMachine(alias, cx, true), { tip: "hc machine add --install: 그 머신에 herdr-core를 복사하고 추가합니다" })),
+          )
+          .when(Boolean(p.why.tty), (el) =>
+            el.child(button(`rc-h-tty-${alias}`, "터미널에서 진행", () => (this.done(), runInteractiveMachineCmd("add", alias)), { tip: `hc machine add ${alias}` })),
+          )
+          .child(button(`rc-h-retry-${alias}`, "다시 시도", (_e, cx) => this.pairMachine(alias, cx))),
+      );
   }
 
   // Live machines, added ones (`hc machine ls`) and any a space runs on.
@@ -343,25 +395,18 @@ export default class RemoteConnection {
             ...(isMachine
               ? []
               : [
-                  button(`rc-h-pair-${h.alias}`, p?.state === "adding" ? "추가 중…" : "머신으로 추가", (_e, cx) => this.pairMachine(h.alias, cx), {
-                    disabled: p?.state === "adding",
+                  button(
+                    `rc-h-pair-${h.alias}`,
+                    p?.state === "adding" ? "추가 중…" : p?.state === "installing" ? "설치 중…" : "머신으로 추가",
+                    (_e, cx) => this.pairMachine(h.alias, cx),
+                    {
+                    disabled: p?.state === "adding" || p?.state === "installing",
                     tip: "Herdr 머신으로 추가 (hc machine add): 창을 닫아도 원격 터미널이 계속 돕니다",
-                  }),
+                    },
+                  ),
                 ]),
           ],
-          extra:
-            p?.state === "needs_tty"
-              ? h_flex()
-                  .mx(12)
-                  .mb(8)
-                  .p(8)
-                  .gap(8)
-                  .rounded(8)
-                  .bg(dark ? "#ff453a1f" : "#ff3b3014")
-                  .items_center()
-                  .child(div().flex_1().min_w(0).text_size(11).text_color(t.blocked ?? "#ff453a").truncate().child(`로그인이나 설치가 필요합니다: ${p.msg}`))
-                  .child(button(`rc-h-tty-${h.alias}`, "터미널에서 진행", () => (this.done(), runInteractiveMachineCmd("add", h.alias))))
-              : null,
+          extra: this.pairNote(h.alias, p, { t, dark, button }),
         });
       });
 
