@@ -4,7 +4,7 @@
   "title": "macOS",
   "preview": "layouts/macos.svg",
   "titlebar": "none",
-  "traffic_lights": [12, 8],
+  "traffic_lights": [12, 11],
   "theme": { "light": "macos-light", "dark": "macos-dark" },
   "font": "Geist Mono",
   "font_size": 13.5,
@@ -94,7 +94,7 @@
     {
       "id": "menubar",
       "type": "block",
-      "size": { "px": 28 },
+      "size": { "px": 34 },
       "window_drag": true,
       "content": { "mod": "macos", "props": { "role": "menubar" } }
     },

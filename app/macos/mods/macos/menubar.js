@@ -10,11 +10,16 @@ import {
   spaces,
   window as appWindow,
 } from "herdr";
-import { ICON, LIGHTS, glass, host, menuClock, own } from "./helpers.js";
-import { OPEN, openMenu } from "./menus.js";
+import { CLEAR, ICON, LIGHTS, clearBars, glass, host, menuClock, own, statusWord } from "./helpers.js";
+import { ISLAND, GROUPS, activeAgents, openIslandList, programTile, since, stateMark } from "./island.js";
+import { MENU_BAR, OPEN, openMenu } from "./menus.js";
+
+// The bar's width, for opening the agent list in the middle from a command.
+let barWidth = 0;
 
 // `macos.<name>` commands (palette, keys.json, `herdr-app do`) reach the menu bar.
 const COMMANDS = {
+  island: () => openIslandList(barWidth ? { x: barWidth / 2, y: 4, width: 0, height: 26 } : null),
   spotlight: () => OPEN.spotlight(),
   launchpad: () => OPEN.launchpad(),
   mission: () => OPEN.mission(),
@@ -27,15 +32,21 @@ const COMMANDS = {
 };
 import { Sampler, loadHostFacts } from "./sysinfo.js";
 
-// The menu-bar menus, left to right. Each opens a dropdown (overlay role "menu").
-const MENUS = [
-  { id: "app", label: "Herdr", bold: true },
-  { id: "shell", label: "셸" },
-  { id: "edit", label: "편집" },
-  { id: "view", label: "보기" },
-  { id: "window", label: "윈도우" },
-  { id: "help", label: "도움말" },
-];
+// The bar narrows in steps, by its own width (logical pixels):
+//   3  everything;
+//   2  the clock without the date, CPU% without memory, the island without
+//      the space and time;
+//   1  the clock's time only, no CPU, the island as its tile and mark;
+//   0  also 편집 … 도움말 fold into a ⋯ menu.
+const STEPS = [640, 900, 1240];
+const stepFor = (width) => STEPS.filter((w) => width >= w).length;
+
+// "12월 17일 (목) 오후 6:04" → "(목) 오후 6:04" → "오후 6:04".
+function clockText(full, step) {
+  if (step >= 3) return full;
+  if (step === 2) return full.replace(/^\d+월 \d+일 /, "");
+  return full.replace(/^.*\)\s*/, "");
+}
 
 function trafficLight(id, color, ring, glyph, cmd, hovered) {
   return own(div())
@@ -59,6 +70,7 @@ export default class MenuBar {
   init(_props, cx) {
     this.clock = menuClock();
     this.lightsHover = false;
+    this.step = 3;
     this.lastTitle = null;
     this.lastBadge = null;
     this.sampler = new Sampler();
@@ -85,17 +97,17 @@ export default class MenuBar {
     });
   }
 
-  item(g, id, child, onDown, tip) {
+  item(hover, id, child, onDown, tip) {
     return h_flex()
       .id(id)
-      .h(22)
+      .h(24)
       .px(9)
       .flex_none()
       .items_center()
       .rounded_full()
       .cursor_pointer()
       .when(Boolean(tip), (el) => el.tooltip(tip))
-      .hover((s) => s.bg(g.hover))
+      .hover((s) => s.bg(hover))
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
         onDown(e);
@@ -104,15 +116,100 @@ export default class MenuBar {
       .child(child);
   }
 
+  // The agent island in the middle (black in both appearances, like a
+  // Dynamic Island): the most urgent agent, its space and how long it has
+  // been in that state; with more agents, a pill per state. A click opens
+  // the list of them all (island.js). Hidden while no agent is waiting,
+  // working or done.
+  island(step) {
+    const list = activeAgents();
+    const lead = list[0];
+    if (!lead) return null;
+    const many = list.length > 1;
+    const when = since(lead.since);
+    const pill = (g, n) =>
+      h_flex()
+        .flex_none()
+        .h(20)
+        .px(8)
+        .gap(5)
+        .items_center()
+        .rounded_full()
+        .bg(g.status === "working" ? "#ffffff1a" : `${g.color}38`)
+        .text_color(g.status === "blocked" ? "#ff6961" : g.status === "done" ? g.color : ISLAND.text)
+        .text_size(11.5)
+        .font_semibold()
+        .child(stateMark(g.status, 11))
+        .child(div().child(`${g.label} ${n}`));
+    const counts = GROUPS.map((g) => [g, list.filter((a) => a.status === g.status).length]).filter(([, n]) => n);
+
+    return h_flex()
+      .id("mb-island")
+      .flex_none()
+      .max_w(560)
+      .h(26)
+      .pl(4)
+      .pr(many ? 3 : step >= 2 ? 10 : 7)
+      .gap(step >= 2 ? 8 : 6)
+      .items_center()
+      .rounded_full()
+      .bg(ISLAND.bg)
+      .border_1()
+      .border_color(ISLAND.ring)
+      .shadow_lg()
+      .text_color(ISLAND.text)
+      .text_size(12.5)
+      .cursor_pointer()
+      .hover((s) => s.border_color("#ffffff47"))
+      .tooltip(
+        many
+          ? `에이전트 ${list.length} — ${counts.map(([g, n]) => `${g.label} ${n}`).join(", ")} (누르면 목록)`
+          : `${lead.program?.name || "에이전트"} — ${lead.space_name} · ${statusWord(lead.status)} (누르면 목록)`,
+      )
+      .on_mouse_down("left", (e, cx) => {
+        cx.stop_propagation();
+        openIslandList(e.bounds);
+      })
+      .on_mouse_down("right", (_e, cx) => cx.stop_propagation())
+      .child(programTile(lead, 18))
+      .when(step >= 2, (el) =>
+        el.child(div().flex_none().font_semibold().child(lead.program?.name || lead.title || "에이전트")),
+      )
+      .when(step >= 3, (el) =>
+        el.child(
+          div().min_w(0).truncate().text_color(ISLAND.dim).child(when ? `${lead.space_name} · ${when}` : lead.space_name),
+        ),
+      )
+      .child(stateMark(lead.status, 13))
+      .when(many, (el) =>
+        el
+          .child(div().w(1).h(14).flex_none().bg(ISLAND.sep))
+          // Narrow: one pill with the count of them all.
+          .when(step >= 2, (d) => d.children(counts.map(([g, n]) => pill(g, n))))
+          .when(step < 2, (d) =>
+            d.child(
+              div()
+                .flex_none()
+                .h(20)
+                .px(7)
+                .flex()
+                .items_center()
+                .rounded_full()
+                .bg("#ffffff1a")
+                .text_size(11.5)
+                .font_semibold()
+                .child(`${list.length}`),
+            ),
+          ),
+      );
+  }
+
   render() {
     const g = glass();
     const w = appWindow() ?? {};
     const allSpaces = spaces();
     const space = allSpaces.find((s) => s.active) ?? allSpaces[0];
-    const all = agents();
-    const blocked = all.filter((a) => a.status === "blocked").length;
-    const working = all.filter((a) => a.status === "working").length;
-    const done = all.filter((a) => a.status === "done").length;
+    const blocked = agents().filter((a) => a.status === "blocked").length;
 
     if (!checking()) {
       const title = space ? `${space.name} — Herdr` : "Herdr";
@@ -144,133 +241,98 @@ export default class MenuBar {
       .child(trafficLight("mb-min", LIGHTS.min, LIGHTS.minRing, "minus", "window.minimize", this.lightsHover))
       .child(trafficLight("mb-zoom", LIGHTS.zoom, LIGHTS.zoomRing, "expand", "window.maximize", this.lightsHover));
 
-    const status = (() => {
-      if (blocked > 0) {
-        return h_flex()
-          .gap(5)
-          .items_center()
-          .child(div().w(7).h(7).rounded_full().bg("#ff453a"))
-          .child(div().font_semibold().child(`${blocked}`));
-      }
-      if (working > 0) {
-        return h_flex()
-          .gap(5)
-          .items_center()
-          .child(svg(ICON("spinner")).size(12).text_color(g.text).spin(900))
-          .child(div().child(`${working}`));
-      }
-      if (done > 0) {
-        return h_flex()
-          .gap(5)
-          .items_center()
-          .child(div().w(7).h(7).rounded_full().bg("#32d74b"))
-          .child(div().child(`${done}`));
-      }
-      return svg(ICON("bell")).size(13).text_color(g.text);
-    })();
-
-    const statusTip =
-      blocked > 0
-        ? `에이전트 ${blocked}개가 입력을 기다립니다`
-        : working > 0
-          ? `에이전트 ${working}개 작업 중`
-          : done > 0
-            ? `에이전트 ${done}개 완료`
-            : "알림 센터";
-
+    const step = this.step;
     const cpuLabel =
-      host.cpu !== null && host.memUsed ? `${host.cpu}%  ${host.memUsed}G` : host.cpu !== null ? `${host.cpu}%` : "—";
+      host.cpu === null ? "—" : host.memUsed && step >= 3 ? `${host.cpu}%  ${host.memUsed}G` : `${host.cpu}%`;
+
+    // Clear on a wallpaper, tinted over the Liquid Glass one (clearBars).
+    const clear = clearBars();
+    const fg = clear ? CLEAR : g;
+    const island = this.island(step);
+    // Narrowest: 편집 … 도움말 move into a ⋯ menu.
+    const shownMenus = step > 0 ? MENU_BAR : MENU_BAR.slice(0, 2);
+    const foldedMenus = step > 0 ? [] : MENU_BAR.slice(2).map((m) => m.id);
+
+    // CPU, Spotlight and Control Center: clear like the menus, white words
+    // straight on the wallpaper.
+    const statusItem = (id, child, onDown, tip) => this.item(fg.hover, id, child, onDown, tip);
+    const status = h_flex()
+      .id("mb-status")
+      .flex_none()
+      .gap(1)
+      .items_center()
+      .text_size(12.5)
+      .when(step >= 2, (el) =>
+        el.child(
+        statusItem(
+          "mb-cpu",
+          h_flex().gap(5).items_center().child(svg(ICON("monitor")).size(13).text_color(fg.text)).child(cpuLabel),
+          OPEN.about,
+          "CPU · 메모리 (이 컴퓨터에 관하여)",
+        ),
+      ))
+      .child(statusItem("mb-spotlight", svg(ICON("search")).size(13).text_color(fg.text), OPEN.spotlight, "Spotlight"))
+      .child(statusItem("mb-control", svg(ICON("control")).size(14).text_color(fg.text), OPEN.control, "제어 센터"));
 
     return h_flex()
       .id("mac-menubar")
       .size_full()
-      .px(6)
+      .px(8)
+      .gap(10)
       .items_center()
-      .justify_between()
-      .bg(g.bar)
-      .text_color(g.text)
+      .when(!clear, (el) => el.bg(g.bar))
+      .text_color(fg.text)
       .text_size(13)
       .when(systemLights, (el) => el.pl(78))
+      .on_size_change((size, cx) => {
+        barWidth = size.width;
+        const next = stepFor(size.width);
+        if (next === this.step) return;
+        this.step = next;
+        cx.notify();
+      })
       .child(
         h_flex()
           .flex_1()
           .min_w(0)
+          .overflow_hidden()
           .items_center()
           .gap(1)
           .when(Boolean(w.buttons) && !systemLights, (el) => el.child(lights))
-          .child(
-            this.item(
-              g,
-              "mb-apple",
-              svg(ICON("apple")).size(14).text_color(g.text),
-              (e) => openMenu("apple", e),
-            ),
-          )
+          .child(this.item(fg.hover, "mb-apple", svg(ICON("apple")).size(14).text_color(fg.text), (e) => openMenu("apple", e)))
           .children(
-            MENUS.map((m) =>
+            shownMenus.map((m) =>
               this.item(
-                g,
+                fg.hover,
                 `mb-${m.id}`,
                 div().when(Boolean(m.bold), (d) => d.font_bold()).child(m.label),
                 (e) => openMenu(m.id, e),
               ),
             ),
+          )
+          .when(foldedMenus.length > 0, (el) =>
+            el.child(
+              this.item(
+                fg.hover,
+                "mb-more",
+                svg(ICON("more")).size(14).text_color(fg.text),
+                (e) => openMenu("more", e, { bounds: e.bounds, folded: foldedMenus }),
+                "편집 · 보기 · 윈도우 · 도움말",
+              ),
+            ),
           ),
       )
+      .when(Boolean(island), (el) => el.child(island))
       .child(
         h_flex()
-          .flex_none()
+          .flex_1()
+          .min_w(0)
+          .justify_end()
           .items_center()
           .gap(1)
+          .child(status)
           .child(
-            this.item(
-              g,
-              "mb-agents",
-              status,
-              OPEN.notifications,
-              statusTip,
-            ),
-          )
-          .child(
-            this.item(
-              g,
-              "mb-cpu",
-              h_flex()
-                .gap(5)
-                .items_center()
-                .text_size(12)
-                .child(svg(ICON("monitor")).size(13).text_color(g.text))
-                .child(cpuLabel),
-              OPEN.about,
-              "CPU · 메모리 (이 컴퓨터에 관하여)",
-            ),
-          )
-          .child(
-            this.item(
-              g,
-              "mb-spotlight",
-              svg(ICON("search")).size(13).text_color(g.text),
-              OPEN.spotlight,
-              "Spotlight",
-            ),
-          )
-          .child(
-            this.item(
-              g,
-              "mb-control",
-              svg(ICON("control")).size(14).text_color(g.text),
-              OPEN.control,
-              "제어 센터",
-            ),
-          )
-          .child(
-            this.item(
-              g,
-              "mb-clock",
-              div().child(this.clock),
-              OPEN.notifications,
-              "알림 센터",
-            ),
+            this.item(fg.hover, "mb-clock", div().font_medium().child(clockText(this.clock, step)), OPEN.notifications, "알림 센터"),
           ),
       );
   }

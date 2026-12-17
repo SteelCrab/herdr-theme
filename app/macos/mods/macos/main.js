@@ -6,6 +6,7 @@ import TabBar from "./tabbar.js";
 import TitleBar from "./titlebar.js";
 import SpaceIconPicker from "./iconpicker.js";
 import RemoteConnection from "./remote.js";
+import AgentIslandList from "./island.js";
 import {
   MenuOverlay,
   SpotlightOverlay,
@@ -30,6 +31,7 @@ const ROLES = {
   about: AboutOverlay,
   spaceicon: SpaceIconPicker,
   remote: RemoteConnection,
+  island: AgentIslandList,
 };
 
 // One mod, many roles: the layout and overlays pass `props().role`.
